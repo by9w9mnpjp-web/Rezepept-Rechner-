@@ -5,6 +5,7 @@ services:
   rezeptrechner:
     image: ghcr.io/by9w9mnpjp-web/rezeptrechner:latest
     container_name: rezeptrechner
+    user: "0:0"              # Schreibrechte im NAS-Ordner ./data
     restart: unless-stopped
     ports:
       - "8085:8080"
