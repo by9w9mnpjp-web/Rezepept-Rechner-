@@ -6,6 +6,7 @@
 <title>Rezeptrechner Bäckerei Gath</title>
 <meta name="claude:search" content="Ein Rezeptrechner für die Backstube: Rezepte für Brötchen, Brote, Grundteige und Kuchenmassen auswählen und alle Zutatenmengen für eine gewünschte Anzahl Ballen, Brote, Bleche oder ein Teiggewicht umrechnen. Rezepte lassen sich bearbeiten, neu anlegen, kopieren und sichern. Funktioniert wie eine Backtabelle oder Teigrechner auf iPad und iPhone.">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <style>
 :root{color-scheme:light dark;
@@ -23,12 +24,13 @@ button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
 :focus-visible{outline:3px solid var(--tint);outline-offset:2px;border-radius:8px}
 /* layout */
+@media(min-width:1180px){.wrap{padding:0 32px}#main .wrap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:start}#main .wrap>:not(section.sec){grid-column:1/-1}#main .wrap.ed{display:block}}
 .app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100%}
-@media(min-width:820px){.app{grid-template-columns:340px minmax(0,1fr)}.back{visibility:hidden}.side{border-right:.5px solid var(--sep);position:sticky;top:0;height:100vh;overflow:auto}}
+@media(min-width:820px){.app{grid-template-columns:clamp(300px,28vw,400px) minmax(0,1fr)}.back{visibility:hidden}.side{border-right:.5px solid var(--sep);position:sticky;top:0;height:100vh;overflow:auto}}
 @media(max-width:819px){.app.detail .side{display:none}.app:not(.detail) main{display:none}}
 .side{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
 main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
-.wrap{max-width:860px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.wrap{max-width:none;margin:0;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
 /* nav bar */
 .nav{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:4px;min-height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
 .nav .sp{flex:1}
