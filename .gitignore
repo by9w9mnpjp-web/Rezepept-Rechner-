@@ -3,3 +3,4 @@ data/
 .env
 einstellungen.env
 seed-recipes.json
+node_modules
