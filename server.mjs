@@ -119,9 +119,10 @@ const semver = (v) => String(v).split(".").map((n) => parseInt(n, 10) || 0);
 const newer = (a, b) => { const x = semver(a), y = semver(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 let latestCache = { at: 0, version: null };
 
-async function latestVersion() {
+async function latestVersion(fresh) {
   if (!UPDATE_IMAGE.startsWith("ghcr.io/")) return null;
-  if (Date.now() - latestCache.at < 10 * 60 * 1000) return latestCache.version;
+  // "Nach Updates suchen" fragt sofort nach, sonst höchstens alle 10 Minuten (1 Minute bei fresh)
+  if (Date.now() - latestCache.at < (fresh ? 60 * 1000 : 10 * 60 * 1000)) return latestCache.version;
   const repo = UPDATE_IMAGE.slice("ghcr.io/".length).replace(/:.*$/, "");
   const tok = await (await fetch(`https://ghcr.io/token?scope=repository:${repo}:pull`, { signal: AbortSignal.timeout(8000) })).json();
   const res = await fetch(`https://ghcr.io/v2/${repo}/tags/list?n=1000`, { headers: { Authorization: `Bearer ${tok.token}` }, signal: AbortSignal.timeout(8000) });
@@ -201,7 +202,7 @@ async function handle(req, res) {
   if (p === "/api/update" && req.method === "GET") {
     if (!UPDATE_IMAGE) return send(res, 200, { current: VERSION, latest: null, available: false, canUpdate: false });
     try {
-      const latest = await latestVersion();
+      const latest = await latestVersion(url.searchParams.get("fresh") === "1");
       return send(res, 200, { current: VERSION, latest, available: !!latest && newer(latest, VERSION), canUpdate: !!WATCHTOWER_URL });
     } catch (e) {
       return send(res, 200, { current: VERSION, latest: null, available: false, canUpdate: !!WATCHTOWER_URL, error: "Update-Server nicht erreichbar" });

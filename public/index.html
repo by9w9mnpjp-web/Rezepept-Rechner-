@@ -177,6 +177,10 @@ button.cell:active,.cell.sel{background:var(--cell2)}
 .brand b{display:block;font-size:20px;font-weight:800;letter-spacing:-.2px}
 .brand span{display:block;font-size:14px;color:var(--tint);font-weight:600}
 
+.updbanner{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--soft);border-radius:18px;padding:12px 14px;margin:10px 0 6px;box-shadow:0 0 0 1.5px var(--soft2)}
+.updbanner b{display:block;font-size:16px;color:var(--tint)}.updbanner small{display:block;font-size:13px;color:var(--mute)}
+.updbanner button{flex:none;background:var(--tint);color:#fff;border-radius:999px;padding:0 16px;height:38px;font-weight:600;font-size:15px;box-shadow:0 6px 14px -6px var(--tint)}
+.updbanner button:disabled{opacity:.7}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -215,7 +219,7 @@ button.cell:active,.cell.sel{background:var(--cell2)}
 <script type="application/json" id="seed">[]</script>
 <script>
 {
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 const CATS = ['Brötchen','Brot','Grundteige','Kuchen & Massen'];
 const UNITS = ['kg','g','l','ml','Stück','EL','TL','Prise','Blatt','Dose','Glas','Pck'];
 const GU = [['Ballen','Ballen'],['Blech','Bleche'],['Brot','Brote'],['Stück','Stück'],['kg','kg'],['Rezept','Rezepte'],['Form','Formen'],['Ring','Ringe'],['Nussstange','Nussstangen'],['Liter','Liter']];

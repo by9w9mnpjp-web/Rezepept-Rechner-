@@ -159,29 +159,60 @@
   const info = () => infoP || (infoP = api('GET', 'api/info').catch(() => null));
   window.nasInfo = info;
 
-  /* ---- Updates: Anzeige im Dialog „Daten & Sicherung“ ---- */
+  /* ---- Updates: Hinweis oben in der App und im Dialog „Daten & Sicherung“ ---- */
+  const escH = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const isChef = () => !document.body.classList.contains('ro');
+  let lastUpd = null;
+  async function checkUpdate(fresh) {
+    try { lastUpd = await api('GET', 'api/update' + (fresh ? '?fresh=1' : '')); } catch (e) { lastUpd = null; }
+    renderBanner(); return lastUpd;
+  }
+  function renderBanner() {
+    const side = document.querySelector('.side'); if (!side) return;
+    let el = document.getElementById('nasBanner');
+    const u = lastUpd;
+    if (!u || !u.available) { if (el) el.remove(); return; }
+    if (!el) {
+      el = document.createElement('div'); el.id = 'nasBanner'; el.className = 'updbanner';
+      const anchor = side.querySelector('.brand') || side.querySelector('.big');
+      if (anchor) anchor.after(el); else side.prepend(el);
+    }
+    if (el.dataset.busy) return;
+    el.innerHTML = '<div><b>Neue Version ' + escH(u.latest) + '</b><small>Du hast ' + escH(u.current) + '</small></div>' +
+      (u.canUpdate && isChef() ? '<button type="button" class="nasUpdBtn">Jetzt aktualisieren</button>' : '<small>Update durch den Chef</small>');
+  }
   async function fillUpdate(el) {
     el.dataset.done = '1';
-    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    let u = null; try { u = await api('GET', 'api/update'); } catch (e) { el.textContent = 'NAS nicht erreichbar.'; return; }
-    const chef = !document.body.classList.contains('ro');
+    const u = await checkUpdate(false);
+    if (!u) { el.textContent = 'NAS nicht erreichbar.'; return; }
     if (u.available) {
-      el.innerHTML = 'NAS-Version ' + esc(u.current) + ' · <b>Update auf ' + esc(u.latest) + ' verfügbar</b>' +
-        (u.canUpdate && chef ? '<br><button type="button" class="btn pri" id="nasUpdBtn" style="margin-top:10px;width:100%">Jetzt aktualisieren</button>' : '');
+      el.innerHTML = 'NAS-Version ' + escH(u.current) + ' · <b>Update auf ' + escH(u.latest) + ' verfügbar</b>' +
+        (u.canUpdate && isChef() ? '<br><button type="button" class="btn pri nasUpdBtn" style="margin-top:10px;width:100%">Jetzt aktualisieren</button>' : '');
     } else {
-      el.textContent = 'NAS-Version ' + u.current + (u.latest ? ' · aktuell' : '') + (u.error ? ' · ' + u.error : '');
+      el.innerHTML = 'NAS-Version ' + escH(u.current) + (u.latest ? ' · aktuell' : '') + (u.error ? ' · ' + escH(u.error) : '') +
+        '<br><button type="button" class="btn" id="nasUpdCheck" style="margin-top:10px;width:100%">Nach Updates suchen</button>';
     }
   }
-  new MutationObserver(() => { const el = document.getElementById('nasUpd'); if (el && !el.dataset.done) fillUpdate(el); })
-    .observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(() => {
+    const el = document.getElementById('nasUpd'); if (el && !el.dataset.done) fillUpdate(el);
+    if (lastUpd && lastUpd.available && !document.getElementById('nasBanner')) renderBanner();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => checkUpdate(false), 1500);
+  setInterval(() => checkUpdate(false), 30 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(false); });
   document.addEventListener('click', async (e) => {
-    const b = e.target.closest && e.target.closest('#nasUpdBtn'); if (!b) return;
-    b.disabled = true; b.textContent = 'Update läuft … bitte warten';
+    const c = e.target.closest && e.target.closest('#nasUpdCheck');
+    if (c) { c.disabled = true; c.textContent = 'Suche …'; const box = document.getElementById('nasUpd'); await checkUpdate(true); if (box) fillUpdate(box); return; }
+    const b = e.target.closest && e.target.closest('.nasUpdBtn'); if (!b) return;
+    const banner = document.getElementById('nasBanner'); if (banner) banner.dataset.busy = '1';
+    const btns = [...document.querySelectorAll('.nasUpdBtn')];
+    const say = (t) => btns.forEach((x) => { x.disabled = true; x.textContent = t; });
+    say('Update läuft … bitte warten');
     let before = null; try { before = (await api('GET', 'api/info')).version; await api('POST', 'api/update'); } catch (err) {}
     const t0 = Date.now();
     const poll = async () => {
-      try { const i = await api('GET', 'api/info'); if (i.version !== before) { b.textContent = 'Fertig – App wird neu geladen'; setTimeout(() => location.reload(), 800); return; } } catch (err) {}
-      if (Date.now() - t0 > 5 * 60 * 1000) { b.textContent = 'Dauert ungewöhnlich lange – später neu laden'; return; }
+      try { const i = await api('GET', 'api/info'); if (i.version !== before) { say('Fertig – App wird neu geladen'); setTimeout(() => location.reload(), 800); return; } } catch (err) {}
+      if (Date.now() - t0 > 5 * 60 * 1000) { say('Dauert ungewöhnlich lange – später neu laden'); return; }
       setTimeout(poll, 3000);
     };
     setTimeout(poll, 5000);
