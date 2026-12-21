@@ -101,7 +101,12 @@ button.cell:active,.cell.sel{background:var(--cell2)}
 .ed textarea{width:100%;min-height:110px;resize:vertical;padding:0}
 .ed .irow input.n{flex:1}
 .ed .irow input.q{width:82px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
-.ed .irow select.u{width:74px;color:var(--mute)}
+.ed .irow select.u{width:78px;flex:none;color:var(--tint);font-weight:500;-webkit-appearance:none;appearance:none;background:var(--fill) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238e8e93' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center/10px 6px;border-radius:8px;padding:0 24px 0 10px;min-height:32px;font-size:16px}
+.ed .cell select.gu{-webkit-appearance:none;appearance:none;color:var(--tint);font-weight:500;padding-right:2px}
+.cell.var .t{padding-left:16px;position:relative}.cell.var .t::before{content:'';position:absolute;left:2px;top:50%;width:8px;height:8px;border-left:1.5px solid var(--mute);border-bottom:1.5px solid var(--mute);transform:translateY(-75%)}
+.vlink{display:inline;color:var(--tint);font-weight:500}
+.chg{color:var(--tint)}
+.box textarea.f{width:100%;min-height:200px;border:0;border-radius:12px;padding:12px 14px;background:var(--cell);font-size:16px;resize:vertical}
 .minus{width:22px;height:22px;border-radius:50%;background:var(--red);flex:none;position:relative}
 .minus::after{content:"";position:absolute;left:6px;right:6px;top:10px;height:2px;background:#fff;border-radius:1px}
 .plus{width:22px;height:22px;border-radius:50%;background:var(--green);flex:none;position:relative}
@@ -158,6 +163,7 @@ button.cell:active,.cell.sel{background:var(--cell2)}
       <button class="nb" id="userBtn" type="button" hidden></button>
       <span class="sp"></span>
       <button class="nb chef-only" id="photoBtn" type="button" hidden aria-label="Rezept aus Foto"><svg viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.5-2h6.4l1.5 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.5" r="3.8"/></svg></button>
+      <button class="nb chef-only" id="pasteBtn" type="button" aria-label="Rezept aus Text oder Foto-Text"><svg viewBox="0 0 24 24"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><path d="M8 5H6.5A1.5 1.5 0 0 0 5 6.5v13A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 17.5 5H16"/><path d="M8.5 11h7M8.5 14.5h7M8.5 18h4"/></svg></button>
       <button class="nb chef-only" id="newBtn" type="button" aria-label="Neues Rezept"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     </div>
     <div class="wrap">
@@ -178,12 +184,17 @@ button.cell:active,.cell.sel{background:var(--cell2)}
 <script type="application/json" id="seed">[]</script>
 <script>
 {
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 const CATS = ['Brötchen','Brot','Grundteige','Kuchen & Massen'];
-const UNITS = ['kg','g','l','ml','Stück','Blatt','Dose','Glas','Pck'];
+const UNITS = ['kg','g','l','ml','Stück','EL','TL','Prise','Blatt','Dose','Glas','Pck'];
+const GU = [['Ballen','Ballen'],['Blech','Bleche'],['Brot','Brote'],['Stück','Stück'],['kg','kg'],['Rezept','Rezepte'],['Form','Formen'],['Ring','Ringe'],['Nussstange','Nussstangen'],['Liter','Liter']];
 const $ = i => document.getElementById(i);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function applyTheme(t){ const d=document.documentElement; if(t==='light'||t==='dark') d.dataset.theme=t; else delete d.dataset.theme;
+  const dark = t==='dark' || (t!=='light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.setAttribute('content', dark?'#000000':'#f2f2f7')); }
+applyTheme(ls.get('rr.theme','auto'));
 
 let recipes = [];          // all recipes
 let db = null;             // claude db or null
@@ -206,7 +217,10 @@ const countOf = r => st.counts[r.id] ?? r.defaultCount ?? 1;
 /* ---------- storage ---------- */
 function seed(){ try { return JSON.parse($('seed').textContent); } catch(e){ return []; } }
 function setSync(t){ $('sync').textContent = t; }
-function sortRecipes(){ recipes.sort((a,b)=>CATS.indexOf(a.category)-CATS.indexOf(b.category) || (a.order??999)-(b.order??999) || a.name.localeCompare(b.name,'de')); }
+const baseOf = r => r && r.baseId ? recipes.find(x=>x.id===r.baseId && !x.baseId) || null : null;
+const variantsOf = r => recipes.filter(x=>x.baseId===r.id);
+function sortRecipes(){ const k=r=>{ const b=baseOf(r)||r; return [CATS.indexOf(r.category), b.order??999, b.name, b===r?0:1, r.name]; };
+  recipes.sort((a,b)=>{ const x=k(a), y=k(b); return x[0]-y[0] || x[1]-y[1] || x[2].localeCompare(y[2],'de') || x[3]-y[3] || x[4].localeCompare(y[4],'de'); }); }
 
 async function saveRecipe(r){
   r.updated = Date.now(); if (me()) r.updatedBy = me().name;
@@ -253,7 +267,7 @@ function renderList(){
   const vis = recipes.filter(r=>(st.cat==='Alle'||r.category===st.cat) && (!q || r.name.toLowerCase().includes(q) || r.sections.some(s=>s.items.some(i=>i.name.toLowerCase().includes(q)))));
   if (!vis.length){ $('list').innerHTML = `<p class="empty">${recipes.length?'Keine Treffer':'Noch keine Rezepte'}</p>`; return; }
   const groups=[]; for (const r of vis){ const g=groups.at(-1); if(g&&g.c===r.category) g.r.push(r); else groups.push({c:r.category,r:[r]}); }
-  $('list').innerHTML = groups.map(g=>`<div class="gh">${esc(g.c||'Sonstiges')}</div><div class="group">${g.r.map(r=>`<button type="button" class="cell ${st.sel===r.id?'sel':''}" data-id="${esc(r.id)}" aria-current="${st.sel===r.id}"><span class="t">${esc(r.name)}</span><span class="d">${esc(nf(countOf(r),2))} ${esc(r.countUnit||'')}</span>${CHEV}</button>`).join('')}</div>`).join('');
+  $('list').innerHTML = groups.map(g=>`<div class="gh">${esc(g.c||'Sonstiges')}</div><div class="group">${g.r.map(r=>`<button type="button" class="cell ${st.sel===r.id?'sel':''} ${baseOf(r)?'var':''}" data-id="${esc(r.id)}" aria-current="${st.sel===r.id}"><span class="t">${esc(r.name)}</span><span class="d">${esc(nf(countOf(r),2))} ${esc(r.countUnit||'')}</span>${CHEV}</button>`).join('')}</div>`).join('');
 }
 
 /* ---------- detail / calculator ---------- */
@@ -268,6 +282,9 @@ function renderDetail(){
   const n = countOf(r), w = unitWeight(r);
   const allItems = r.sections.flatMap((s,si)=>s.items.map((it,ii)=>({...it,si,ii,sec:s.name})));
   const one = r.countUnitOne || r.countUnit || 'Einheit';
+  const base = baseOf(r), vars = base ? [] : variantsOf(r);
+  const bmap = new Map(); if (base) for (const s of base.sections) for (const i of s.items){ const k=i.name.trim().toLowerCase(); if(!bmap.has(k)) bmap.set(k, i); }
+  const diff = i => { if(!base) return ''; const b=bmap.get(i.name.trim().toLowerCase()); if(!b) return ' · <span class="chg">neu</span>'; const a=toKg(i.qty,i.unit), c=toKg(b.qty,b.unit); const same = (a!=null&&c!=null) ? Math.abs(a-c)<1e-9 : (b.unit===i.unit && Math.abs(b.qty-i.qty)<1e-9); return same ? '' : ` · <span class="chg">Grundrezept ${esc(fmt(b.qty,b.unit))}</span>`; };
   let modeUi='';
   if (st.calcMode==='anzahl'){
     modeUi = `<label for="cnt">Anzahl ${esc(r.countUnit||'')}</label>
@@ -288,7 +305,7 @@ function renderDetail(){
   const secs = r.sections.map(s=>{
     const on = secOn(r,s);
     const sum = s.items.reduce((a,i)=>a+(toKg(i.qty,i.unit)??0),0);
-    const rows = s.items.map(i=>`<div class="cell"><span class="t">${esc(i.name)}<small>je ${esc(one)} ${esc(fmt(i.qty,i.unit))}</small></span><span class="v val">${esc(fmt(i.qty*n,i.unit))}</span></div>`).join('');
+    const rows = s.items.map(i=>`<div class="cell"><span class="t">${esc(i.name)}<small>je ${esc(one)} ${esc(fmt(i.qty,i.unit))}${diff(i)}</small></span><span class="v val">${esc(fmt(i.qty*n,i.unit))}</span></div>`).join('');
     return `<section class="sec ${on?'':'off'}"><div class="gh pro"><span>${esc(s.name)}</span>${s.optional?`<input type="checkbox" class="tog" data-opt="${esc(s.name)}" ${on?'checked':''} aria-label="${esc(s.name)} verwenden">`:''}</div>
       <div class="group">${rows}${s.items.length>1?`<div class="cell sum"><span class="t">Summe</span><span class="v sumv">${esc(fmt(sum*n,'kg'))}</span></div>`:''}</div></section>`;
   }).join('');
@@ -297,6 +314,7 @@ function renderDetail(){
   <div class="wrap">
   <h2 class="big">${esc(r.name)}</h2>
   <p class="sub">${esc(r.unitLabel||'')}</p>
+  ${base?`<p class="sub" style="margin-top:-6px">Abwandlung von <button type="button" class="vlink" data-id="${esc(base.id)}">${esc(base.name)}</button></p>`:''}
   <div class="seg" role="group" aria-label="Umrechnen nach">${[['anzahl','Anzahl'],['gewicht','Teiggewicht'],['zutat','Nach Zutat']].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${st.calcMode===k}">${l}</button>`).join('')}</div>
   <div class="hero">
     ${modeUi}
@@ -304,6 +322,8 @@ function renderDetail(){
   </div>
   ${secs}
   ${r.notes?`<div class="gh pro">Notizen</div><div class="group"><div class="cell notes">${esc(r.notes)}</div></div>`:''}
+  ${vars.length?`<div class="gh pro">Abwandlungen</div><div class="group">${vars.map(v=>`<button type="button" class="cell" data-id="${esc(v.id)}"><span class="t">${esc(v.name)}</span>${CHEV}</button>`).join('')}</div>`:''}
+  <div class="group chef-only" style="margin-top:22px"><button type="button" class="cell add" id="mkVar"><span class="plus"></span>Abwandlung erstellen</button></div>
   ${meta?`<p class="gf" style="margin-top:14px">${meta}</p>`:''}
   </div>`;
 }
@@ -328,12 +348,14 @@ function renderEdit(){
   <div class="group">
     <label class="cell"><span class="lab">Name</span><input class="r" data-f="name" value="${esc(r.name)}" placeholder="Pflichtfeld"></label>
     <label class="cell"><span class="lab">Kategorie</span><select class="r" data-f="category">${opt(CATS,r.category)}</select></label>
+    <label class="cell"><span class="lab">Abwandlung von</span><select class="r" data-f="baseId"><option value="">– Grundrezept –</option>${recipes.filter(x=>!x.baseId && x.id!==r.id).map(x=>`<option value="${esc(x.id)}" ${x.id===r.baseId?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label>
   </div>
   <div class="gh">Grundeinheit</div>
   <div class="group">
     <label class="cell"><span class="lab">Beschreibung</span><input class="r" data-f="unitLabel" value="${esc(r.unitLabel)}" placeholder="Mengen je 1 Ballen"></label>
-    <label class="cell"><span class="lab">Einzahl</span><input class="r" data-f="countUnitOne" value="${esc(r.countUnitOne)}" placeholder="Ballen"></label>
-    <label class="cell"><span class="lab">Mehrzahl</span><input class="r" data-f="countUnit" value="${esc(r.countUnit)}" placeholder="Ballen"></label>
+    <label class="cell"><span class="lab">Einheit</span><select class="r gu" data-gu="1">${(()=>{ const known=GU.some(g=>g[0]===r.countUnitOne&&g[1]===r.countUnit); const cust=r._custom||!known; return GU.map(([o,m])=>`<option value="${esc(o)}" ${!cust&&o===r.countUnitOne?'selected':''}>${esc(o===m?o:o+' / '+m)}</option>`).join('')+`<option value="__other" ${cust?'selected':''}>Andere …</option>`; })()}</select></label>
+    ${(r._custom||!GU.some(g=>g[0]===r.countUnitOne&&g[1]===r.countUnit))?`<label class="cell"><span class="lab">Einzahl</span><input class="r" data-f="countUnitOne" value="${esc(r.countUnitOne)}" placeholder="z. B. Torte"></label>
+    <label class="cell"><span class="lab">Mehrzahl</span><input class="r" data-f="countUnit" value="${esc(r.countUnit)}" placeholder="z. B. Torten"></label>`:''}
     <label class="cell"><span class="lab">Standard-Anzahl</span><input class="r" data-f="defaultCount" inputmode="decimal" value="${esc(nf(r.defaultCount??1,4))}"></label>
   </div>
   <p class="gf">Alle Mengen gelten für 1 Grundeinheit.</p>
@@ -371,6 +393,7 @@ function snap(){ window.claude?.hot?.snapshot?.(()=>({sel:st.sel,cat:st.cat,q:st
 document.addEventListener('click', e=>{
   const b = e.target.closest('button'); if(!b) return;
   const r = recipes.find(x=>x.id===st.sel);
+  if (b.dataset.th){ ls.set('rr.theme',b.dataset.th); applyTheme(b.dataset.th); document.querySelectorAll('[data-th]').forEach(x=>x.setAttribute('aria-pressed', String(x.dataset.th===b.dataset.th))); return; }
   if (b.dataset.cat){ st.cat=b.dataset.cat; renderList(); return; }
   if (b.dataset.id){ st.sel=b.dataset.id; st.target=''; st.ing=0; if(location.hash!=='#'+st.sel) history.replaceState(null,'','#'+st.sel); render(); window.scrollTo(0,0); return; }
   if (b.id==='back'){ st.sel=null; history.replaceState(null,'',location.pathname+location.search); render(); return; }
@@ -378,6 +401,7 @@ document.addEventListener('click', e=>{
   if (b.dataset.step && r){ setCount(r, Math.max(0, Math.round((countOf(r)+Number(b.dataset.step))*1000)/1000)); return; }
   if (b.dataset.set && r){ setCount(r, Number(b.dataset.set)); return; }
   if (b.id==='editBtn' && r && isChef()){ st.edit = JSON.parse(JSON.stringify(r)); render(); window.scrollTo(0,0); return; }
+  if (b.id==='mkVar' && r && isChef()){ const c=JSON.parse(JSON.stringify(r)); const b0=baseOf(r)||r; c.id=''; c.baseId=b0.id; c.name=b0.name+' – Abwandlung'; c.notes=''; delete c.updated; delete c.updatedBy; delete c.order; st.edit=c; render(); window.scrollTo(0,0); toast('Ändere Name und Zutaten, dann „Fertig“'); return; }
   if (b.id==='newBtn' && isChef()){ st.edit = {id:'', name:'', category: st.cat!=='Alle'?st.cat:'Brötchen', unitLabel:'Mengen je 1 Ballen', countUnit:'Ballen', countUnitOne:'Ballen', defaultCount:1, sections:[{name:'Teig',items:[blankItem()]}], notes:''}; render(); window.scrollTo(0,0); return; }
   // edit mode
   const ed = st.edit;
@@ -390,7 +414,7 @@ document.addEventListener('click', e=>{
     if (b.id==='cancel'||b.id==='cancel2'){ st.edit=null; render(); return; }
     if (b.id==='save'){
       if (!ed.name.trim()){ toast('Bitte einen Namen eingeben'); return; }
-      ed.name=ed.name.trim();
+      ed.name=ed.name.trim(); delete ed._custom; if (!ed.baseId || ed.baseId===ed.id) delete ed.baseId;
       ed.sections = ed.sections.map(s=>({...s, name:(s.name||'').trim()||'Teig', items:s.items.filter(i=>i.name.trim()).map(i=>({...i,name:i.name.trim()}))})).filter(s=>s.items.length);
             if (!ed.id) ed.id = newId(ed.name);
       const done = ed; st.edit=null; st.sel=done.id; history.replaceState(null,'','#'+done.id);
@@ -404,6 +428,7 @@ document.addEventListener('click', e=>{
   if (b.id==='dataBtn'){
     dialog(`<h3>Daten &amp; Sicherung</h3>
     <p>${mode==='db'?'Deine Rezepte werden auf deiner NAS gespeichert und sind auf iPad und iPhone gleich.':'Die Rezepte sind nur auf diesem Gerät gespeichert.'} ${recipes.length} Rezepte · App-Version ${APP_VERSION}</p><p id="nasUpd"></p>
+    <div class="gh" style="padding-left:2px">Darstellung</div><div class="seg" role="group" aria-label="Darstellung" style="margin:0 0 14px">${[['auto','Automatisch'],['light','Hell'],['dark','Dunkel']].map(([k,l])=>`<button type="button" data-th="${k}" aria-pressed="${ls.get('rr.theme','auto')===k}">${l}</button>`).join('')}</div>
     <p>Sicherung: Text kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen eine Sicherung unten einfügen.</p>
     <textarea id="bk" aria-label="Sicherung">${esc(JSON.stringify({app:'rezeptrechner',version:1,recipes},null,1))}</textarea>
     <div class="row"><button type="button" class="btn pri" id="copyBk">Sicherung kopieren</button>${mode==='db'?'<a class="btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" href="api/backup" download>Sicherung als Datei</a>':''}<button type="button" class="btn chef-only" id="usersBtn">Benutzer verwalten</button><button type="button" class="btn chef-only" id="impBk">Eingefügte Sicherung übernehmen</button><button type="button" class="btn" id="dlgClose">Schließen</button></div>`); return;
@@ -439,6 +464,10 @@ document.addEventListener('input', e=>{
 });
 document.addEventListener('change', e=>{
   const t=e.target, r=recipes.find(x=>x.id===st.sel);
+  if (t.dataset.gu && st.edit){ const ed=st.edit; if (t.value==='__other'){ ed._custom=true; renderEdit(); return; }
+    const g=GU.find(x=>x[0]===t.value); if(!g) return; const old=ed.countUnitOne; ed._custom=false; ed.countUnitOne=g[0]; ed.countUnit=g[1];
+    if (!ed.unitLabel) ed.unitLabel='Mengen je 1 '+g[0]; else if (old && ed.unitLabel.startsWith('Mengen je 1 '+old)) ed.unitLabel='Mengen je 1 '+g[0]+ed.unitLabel.slice(('Mengen je 1 '+old).length);
+    renderEdit(); return; }
   if (t.dataset.opt && r){ st.opt[r.id]={...(st.opt[r.id]||{}),[t.dataset.opt]:t.checked}; ls.set('rr.opt',st.opt); renderDetail(); return; }
   if (t.id==='ing' && r){ st.ing=+t.value; st.target=''; renderDetail(); return; }
   if (t.id==='cnt' && r){ renderDetail(); return; }
@@ -552,6 +581,65 @@ document.addEventListener('click', async e=>{
   if (b.id==='uDelOk'){ await deleteUser(pendingUser.id); pendingUser=null; render(); showUsers(); return; }
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='pinIn') $('pinOk')?.click(); });
+
+/* ---------- text → recipe (z. B. Text aus einem Foto, iPhone-Texterkennung) ---------- */
+const UMAP = {kg:'kg',kilo:'kg',kilogramm:'kg',g:'g',gr:'g',gramm:'g',l:'l',liter:'l',ltr:'l',ml:'ml',milliliter:'ml',cl:'cl',dl:'dl',
+  'stück':'Stück',stk:'Stück',st:'Stück',stck:'Stück',el:'EL','esslöffel':'EL',tl:'TL','teelöffel':'TL',prise:'Prise',prisen:'Prise',
+  blatt:'Blatt',dose:'Dose',dosen:'Dose',glas:'Glas','gläser':'Glas',pck:'Pck',pkg:'Pck',pack:'Pck','päckchen':'Pck',packung:'Pck',ei:'Stück',eier:'Stück',eigelb:'Stück','eiweiß':'Stück'};
+const UNIT_RE = '(kg|kilo(?:gramm)?|gramm|gr|g|liter|ltr|l|milliliter|ml|cl|dl|stück|stk|stck|st|el|esslöffel|tl|teelöffel|prisen?|blatt|dosen?|gläser|glas|pck|pkg|pack|päckchen|packung)';
+const NUM_RE = '(\\d+(?:[.,]\\d+)?(?:\\s+\\d\\/\\d)?|\\d\\/\\d|[½¼¾⅓⅔])';
+function numVal(s){ s=s.trim(); const fr={'½':.5,'¼':.25,'¾':.75,'⅓':1/3,'⅔':2/3}; if(fr[s]!=null) return fr[s];
+  let m=s.match(/^(\d+)\s+(\d)\/(\d)$/); if(m) return +m[1]+ +m[2]/+m[3]; m=s.match(/^(\d)\/(\d)$/); if(m) return +m[1]/+m[2];
+  if (/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,''); return parseFloat(s.replace(',','.')); }
+function normUnit(q,u){ u=UMAP[(u||'').toLowerCase()]||u; if(u==='cl') return [q*10,'ml']; if(u==='dl') return [q*100,'ml']; return [q,u]; }
+function parseLine(line){
+  const L = line.replace(/^[•·▪●\-–—*]+\s*/,'').replace(/\s+/g,' ').trim();
+  let m = L.match(new RegExp('^'+NUM_RE+'\\s*'+UNIT_RE+'\\.?(?:\\s+|$)(.*)$','i'));
+  if (m){ const [q,u]=normUnit(numVal(m[1]),m[2]); const name=m[3].replace(/^(an|von)\s+/i,'').trim(); if(!name) return {t:'qty',qty:q,unit:u}; return {t:'ing',name,qty:q,unit:u}; }
+  m = L.match(new RegExp('^(.*?\\D)[\\s.:…_\\-]*'+NUM_RE+'\\s*'+UNIT_RE+'\\.?$','i'));
+  if (m && m[1].trim()){ const [q,u]=normUnit(numVal(m[2]),m[3]); return {t:'ing',name:m[1].replace(/[.:…_\-\s]+$/,'').trim(),qty:q,unit:u}; }
+  m = L.match(new RegExp('^'+NUM_RE+'\\s+([A-Za-zÄÖÜäöüß].*)$'));
+  if (m && !/\b(min|minuten|std|stunden|°|grad|uhr)\b/i.test(L)) return {t:'ing',name:m[2].trim(),qty:numVal(m[1]),unit:'Stück'};
+  return {t:'text',text:L};
+}
+function parseRecipeText(txt){
+  const lines = txt.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  const toks = lines.map(parseLine);
+  // Spalten (erst alle Namen, dann alle Mengen) zusammenführen
+  for (let i=0;i<toks.length;i++){
+    if (toks[i].t!=='text') continue; let j=i; while(j<toks.length&&toks[j].t==='text') j++;
+    let k=j; while(k<toks.length&&toks[k].t==='qty') k++;
+    const nt=j-i, nq=k-j;
+    if (nq>0 && nq<=nt){ for (let x=0;x<nq;x++){ const T=toks[j-nq+x], Q=toks[j+x]; toks[j-nq+x]={t:'ing',name:T.text.replace(/[:.]+$/,''),qty:Q.qty,unit:Q.unit}; toks[j+x]={t:'skip'}; } }
+    i=k-1;
+  }
+  let name='', notes=[], sections=[], cur=null, one='Rezept', many='Rezepte', label='';
+  for (const t of toks){
+    if (t.t==='skip'||t.t==='qty') continue;
+    if (t.t==='ing'){ if(!cur){ cur={name:'Teig',items:[]}; sections.push(cur); } cur.items.push({name:t.name.charAt(0).toUpperCase()+t.name.slice(1), qty:Math.round(t.qty*1e6)/1e6, unit:UNITS.includes(t.unit)?t.unit:'kg'}); continue; }
+    const s=t.text, base=s.match(/\b(?:für|je|pro)\s+(?:1|ein(?:e|en)?)\s+([A-Za-zÄÖÜäöüß]+)/i);
+    if (base){ const g=GU.find(x=>x[0].toLowerCase()===base[1].toLowerCase()||x[1].toLowerCase()===base[1].toLowerCase()); if(g){ one=g[0]; many=g[1]; } label='Mengen je 1 '+one; notes.push(s); continue; }
+    if (!name && !/\d/.test(s) && s.length<=60){ name=s.replace(/[:.]+$/,''); continue; }
+    if ((s.endsWith(':') || (s.length<=30 && !/\d/.test(s) && !/[.!?]$/.test(s)))){ cur={name:s.replace(/:$/,''),items:[]}; sections.push(cur); continue; }
+    notes.push(s);
+  }
+  sections = sections.filter(s=>s.items.length);
+  return {id:'', name:name||'Neues Rezept', category: st.cat!=='Alle'?st.cat:'Brot', unitLabel: label||'Mengen je 1 '+one, countUnitOne:one, countUnit:many, defaultCount:1,
+    sections: sections.length?sections:[{name:'Teig',items:[blankItem()]}], notes: [...notes, 'Aus Text übernommen – bitte Mengen prüfen.'].join('\n')};
+}
+document.addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if (b.id==='pasteBtn' && isChef()){
+    dialog(`<h3>Rezept aus Text</h3>
+    <p>So geht’s mit einem Foto: Foto in der Fotos-App öffnen, auf den Text tippen und halten, „Alles auswählen“ → „Kopieren“. Dann hier einfügen. Geht auch mit Text aus Notizen, PDF oder E-Mail.</p>
+    <textarea class="f" id="pasteTxt" placeholder="Rezept hier einfügen …"></textarea>
+    <div class="row"><button type="button" class="btn pri" id="pasteOk">Rezept erstellen</button><button type="button" class="btn" id="pasteClip">Aus Zwischenablage einfügen</button><button type="button" class="btn" id="dlgClose">Abbrechen</button></div>`);
+    setTimeout(()=>$('pasteTxt')?.focus(),50); return; }
+  if (b.id==='pasteClip'){ navigator.clipboard?.readText?.().then(t=>{ $('pasteTxt').value=t; }, ()=>toast('Bitte lange ins Feld tippen → Einsetzen')); if(!navigator.clipboard?.readText) toast('Bitte lange ins Feld tippen → Einsetzen'); return; }
+  if (b.id==='pasteOk'){ const txt=$('pasteTxt').value.trim(); if(!txt){ toast('Bitte zuerst Text einfügen'); return; }
+    const r=parseRecipeText(txt); const n=r.sections.reduce((a,s)=>a+s.items.filter(i=>i.name).length,0);
+    closeDlg(); st.edit=r; render(); window.scrollTo(0,0); toast(n?`${n} Zutaten erkannt – bitte prüfen`:'Keine Mengen erkannt – bitte ergänzen'); return; }
+});
 
 /* ---------- photo → recipe ---------- */
 let sample=null, photoAbort=null;
