@@ -1,0 +1,36 @@
+# Rezeptrechner Bäckerei Gath – Synology Container Manager (Projekt)
+# Updates: Watchtower holt neue Versionen (nachts automatisch oder per Knopf in der App)
+# und aktualisiert NUR Container mit dem Label "watchtower.enable=true".
+services:
+  rezeptrechner:
+    image: ghcr.io/by9w9mnpjp-web/rezeptrechner:latest
+    container_name: rezeptrechner
+    restart: unless-stopped
+    ports:
+      - "8085:8080"
+    volumes:
+      - ./data:/data
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+      UPDATE_IMAGE: ghcr.io/by9w9mnpjp-web/rezeptrechner
+      WATCHTOWER_URL: http://rezeptrechner-updater:8080
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+
+  rezeptrechner-updater:
+    image: nickfedor/watchtower:latest
+    container_name: rezeptrechner-updater
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_SCHEDULE: "0 0 3 * * *"
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"
+    labels:
+      - com.centurylinklabs.watchtower.enable=false

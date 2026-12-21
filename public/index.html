@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rezeptrechner Bäckerei Gath</title>
+<meta name="claude:search" content="Ein Rezeptrechner für die Backstube: Rezepte für Brötchen, Brote, Grundteige und Kuchenmassen auswählen und alle Zutatenmengen für eine gewünschte Anzahl Ballen, Brote, Bleche oder ein Teiggewicht umrechnen. Rezepte lassen sich bearbeiten, neu anlegen, kopieren und sichern. Funktioniert wie eine Backtabelle oder Teigrechner auf iPad und iPhone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f2f2f7,#000);--cell:light-dark(#fff,#1c1c1e);--cell2:light-dark(#e9e9ee,#2c2c2e);
+--ink:light-dark(#000,#fff);--mute:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));
+--sep:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.55));--fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));
+--tint:light-dark(#b35c12,#ff9f45);--red:light-dark(#ff3b30,#ff453a);--green:light-dark(#34c759,#30d158);
+--bar:light-dark(rgba(249,249,249,.82),rgba(22,22,24,.82));--hero:light-dark(#7a4317,#7a4317)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%;letter-spacing:-.2px}
+h1,h2,h3{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:3px solid var(--tint);outline-offset:2px;border-radius:8px}
+/* layout */
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100%}
+@media(min-width:820px){.app{grid-template-columns:340px minmax(0,1fr)}.back{visibility:hidden}.side{border-right:.5px solid var(--sep);position:sticky;top:0;height:100vh;overflow:auto}}
+@media(max-width:819px){.app.detail .side{display:none}.app:not(.detail) main{display:none}}
+.side{padding-bottom:calc(30px + env(safe-area-inset-bottom))}
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+.wrap{max-width:860px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+/* nav bar */
+.nav{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:4px;min-height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom:.5px solid var(--sep)}
+.nav .sp{flex:1}
+.nav .ttl{flex:1;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nb{color:var(--tint);min-height:44px;min-width:44px;padding:0 8px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:17px;border-radius:10px}
+.nb b{font-weight:600}
+.nb svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nb:active{opacity:.4}
+.back svg{width:13px;height:22px;stroke-width:2.6}
+.big{font-size:34px;font-weight:700;letter-spacing:.3px;line-height:1.12;margin:8px 0 4px}
+.sub{color:var(--mute);font-size:15px;margin:0 0 14px}
+/* search & filter */
+.search{width:100%;height:38px;border:0;border-radius:10px;background:var(--fill);padding:0 12px 0 34px;font-size:17px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='M15.5 15.5 21 21'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:17px;background-position:10px center;outline:none}
+.search::-webkit-search-cancel-button{opacity:.6}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border-radius:999px;padding:0 14px;height:34px;background:var(--fill);font-size:15px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--tint);color:#fff}
+/* grouped lists */
+.gh{font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.2px;margin:22px 16px 6px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gh.pro{text-transform:none;font-size:20px;font-weight:700;color:var(--ink);margin:26px 4px 8px;letter-spacing:.2px}
+.gf{font-size:13px;color:var(--mute);margin:6px 16px 0}
+.group{background:var(--cell);border-radius:12px;overflow:hidden}
+.cell{display:flex;align-items:center;gap:12px;min-height:46px;padding:10px 16px;width:100%;text-align:left;position:relative}
+.cell+.cell::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+button.cell:active,.cell.sel{background:var(--cell2)}
+.cell .t{flex:1}
+.cell .d{color:var(--mute);font-size:15px;white-space:nowrap}
+.cell .chev{width:8px;height:14px;flex:none;stroke:var(--mute);stroke-width:2.2;fill:none;opacity:.7}
+.cell .t small{display:block;color:var(--mute);font-size:13px;margin-top:1px}
+.cell .v{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.cell.sum .t,.cell.sum .v{font-weight:700}
+.cell.btnrow{justify-content:center;color:var(--tint)}
+.cell.btnrow.red{color:var(--red)}
+@media(min-width:820px){.side .cell.sel{background:var(--tint);color:#fff}.side .cell.sel .d,.side .cell.sel .chev{color:#fff;stroke:#fff}}
+.side .list .gh:first-child{margin-top:14px}
+.status{text-align:center;color:var(--mute);font-size:13px;margin:18px 0 0}
+.empty{color:var(--mute);padding:60px 20px;text-align:center}
+/* hero calculator */
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--fill);border-radius:9px;padding:2px;margin:4px 0 14px}
+.seg button{height:32px;border-radius:7px;font-size:14px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--cell);box-shadow:0 3px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04);font-weight:600}
+:root[data-theme=dark] .seg button[aria-pressed=true]{background:#636366}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .seg button[aria-pressed=true]{background:#636366}}
+.hero{background:var(--cell);border-radius:16px;padding:18px 16px;display:grid;gap:12px;text-align:center}
+.hero label,.hero .lbl{color:var(--mute);font-size:15px}
+.numin{width:100%;border:0;background:none;text-align:center;font-size:56px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums;padding:0;outline:none;color:var(--ink)}
+.numin::placeholder{color:var(--sep)}
+.stepper{display:inline-flex;margin:0 auto;background:var(--fill);border-radius:9px;overflow:hidden}
+.stepper button{width:64px;height:36px;font-size:24px;font-weight:400;line-height:1}
+.stepper button+button{border-left:.5px solid var(--sep)}
+.stepper button:active{background:var(--sep)}
+.quick{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.quick button{height:32px;padding:0 12px;border-radius:999px;background:var(--fill);font-size:15px;color:var(--tint);font-weight:500}
+.hero select{justify-self:center;max-width:100%;height:38px;border:0;border-radius:10px;background:var(--fill);padding:0 12px;font-size:17px;color:var(--tint);font-weight:500}
+.total{display:flex;justify-content:space-between;align-items:baseline;border-top:.5px solid var(--sep);padding-top:12px;margin-top:2px;text-align:left;gap:10px}
+.total b{font-size:28px;font-weight:700;color:var(--tint);font-variant-numeric:tabular-nums}
+.total span{color:var(--mute);font-size:15px}
+/* toggle */
+.tog{position:relative;width:51px;height:31px;flex:none;-webkit-appearance:none;appearance:none;background:light-dark(#e9e9ea,#39393d);border-radius:999px;margin:0;transition:background .2s;cursor:pointer}
+.tog::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
+.tog:checked{background:var(--green)}.tog:checked::after{transform:translateX(20px)}
+.sec.off .group{opacity:.45}
+.notes{white-space:pre-wrap}
+/* edit form */
+.ed .cell input,.ed .cell select,.ed .cell textarea{border:0;background:none;font-size:17px;outline:none;min-height:30px}
+.ed .cell .lab{width:42%;flex:none;color:var(--ink)}
+.ed .cell input.r,.ed .cell select.r{flex:1;text-align:right;color:var(--mute);direction:ltr}
+.ed .cell select.r{text-align-last:right}
+.ed textarea{width:100%;min-height:110px;resize:vertical;padding:0}
+.ed .irow input.n{flex:1}
+.ed .irow input.q{width:82px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink)}
+.ed .irow select.u{width:74px;color:var(--mute)}
+.minus{width:22px;height:22px;border-radius:50%;background:var(--red);flex:none;position:relative}
+.minus::after{content:"";position:absolute;left:6px;right:6px;top:10px;height:2px;background:#fff;border-radius:1px}
+.plus{width:22px;height:22px;border-radius:50%;background:var(--green);flex:none;position:relative}
+.plus::before,.plus::after{content:"";position:absolute;left:6px;right:6px;top:10px;height:2px;background:#fff;border-radius:1px}.plus::after{transform:rotate(90deg)}
+.cell.add{color:var(--tint)}
+.ed .shead input{font-weight:600}
+/* sheets */
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center;z-index:20;opacity:0;pointer-events:none;transition:opacity .25s}
+.dlg.on{opacity:1;pointer-events:auto}
+.dlg .box{background:var(--bg);border-radius:14px 14px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));width:100%;max-width:560px;display:grid;gap:12px;max-height:92vh;overflow:auto;transform:translateY(40px);transition:transform .3s cubic-bezier(.2,.9,.3,1)}
+.dlg.on .box{transform:none}
+.dlg .box::before{content:"";width:36px;height:5px;border-radius:3px;background:var(--sep);justify-self:center;margin-bottom:6px}
+@media(min-width:820px){.dlg{align-items:center}.dlg .box{border-radius:14px;padding-bottom:20px}}
+.box h3{font-size:20px;font-weight:700;text-align:center}
+.box p{margin:0;color:var(--mute);font-size:15px;text-align:center}
+.box .row{display:grid;gap:8px}
+.btn{min-height:50px;border-radius:12px;background:var(--cell);color:var(--tint);font-weight:600;font-size:17px;padding:0 16px}
+.btn.pri{background:var(--tint);color:#fff}
+.btn.danger{color:var(--red)}
+.btn:active{opacity:.6}
+.box textarea{width:100%;min-height:160px;border:0;border-radius:12px;padding:12px;font:13px/1.4 ui-monospace,Menlo,monospace;background:var(--cell)}
+.box input.f,.box select.f{min-height:46px;border:0;border-radius:12px;padding:0 14px;background:var(--cell);font-size:17px;width:100%}
+.box label{display:grid;gap:6px;font-size:13px;color:var(--mute);text-transform:uppercase;letter-spacing:.2px}
+.box label.row{display:flex;text-transform:none;font-size:17px}
+.pin{letter-spacing:10px;text-align:center;font-size:28px!important}
+.ulist{display:grid;background:var(--cell);border-radius:12px;overflow:hidden}
+.urow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 16px;position:relative}
+.urow+.urow::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.urow small{color:var(--mute);font-size:13px}.urow b{font-weight:500}
+.urow .btn{min-height:34px;background:var(--fill);font-size:15px}
+.urow .row{display:flex}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:14px;padding:8px 0}
+.who button{display:grid;justify-items:center;gap:8px;font-size:15px}
+.who button::before{content:attr(data-ini);width:64px;height:64px;border-radius:50%;background:linear-gradient(#a5a5aa,#86868b);color:#fff;font-size:26px;font-weight:600;display:grid;place-items:center}
+.spin{width:30px;height:30px;border:3px solid var(--sep);border-top-color:var(--mute);border-radius:50%;animation:sp .9s linear infinite;justify-self:center}@keyframes sp{to{transform:rotate(360deg)}}
+.prev{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.prev img{height:100px;border-radius:10px;object-fit:cover}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--cell);color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.18);padding:12px 20px;border-radius:999px;font-weight:600;font-size:15px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;z-index:30}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+[hidden]{display:none!important}
+.ro .chef-only{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Rezeptrechner">
+<script src="nas.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="side">
+    <div class="nav">
+      <button class="nb" id="dataBtn" type="button" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      <button class="nb" id="userBtn" type="button" hidden></button>
+      <span class="sp"></span>
+      <button class="nb chef-only" id="photoBtn" type="button" hidden aria-label="Rezept aus Foto"><svg viewBox="0 0 24 24"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.5-2h6.4l1.5 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.5" r="3.8"/></svg></button>
+      <button class="nb chef-only" id="newBtn" type="button" aria-label="Neues Rezept"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    </div>
+    <div class="wrap">
+      <h1 class="big">Rezepte</h1>
+      <input class="search" id="q" type="search" placeholder="Suchen" aria-label="Rezept suchen" autocomplete="off">
+      <div class="chips" id="cats"></div>
+      <div class="list" id="list"><p class="empty">Rezepte werden geladen …</p></div>
+      <p class="status"><span id="sync">Lädt …</span><br>Rezeptrechner Bäckerei Gath</p>
+    </div>
+    <input type="file" id="photoIn" accept="image/*" multiple hidden>
+  </aside>
+  <main id="main"><p class="empty">Wähle ein Rezept aus.</p></main>
+</div>
+
+<div class="dlg" id="dlg" role="dialog" aria-modal="true"><div class="box" id="dlgBox"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script type="application/json" id="seed">[]</script>
+<script>
+{
+const APP_VERSION = '1.1';
+const CATS = ['Brötchen','Brot','Grundteige','Kuchen & Massen'];
+const UNITS = ['kg','g','l','ml','Stück','Blatt','Dose','Glas','Pck'];
+const $ = i => document.getElementById(i);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let recipes = [];          // all recipes
+let db = null;             // claude db or null
+let mode = 'local';
+const st = {sel:null, cat:'Alle', q:'', counts:ls.get('rr.counts',{}), calcMode:'anzahl', ing:0, target:'', opt:ls.get('rr.opt',{}), edit:null};
+
+/* ---------- number formatting ---------- */
+const nf = (v, d) => v.toLocaleString('de-DE',{maximumFractionDigits:d, minimumFractionDigits:0});
+const parseNum = s => { const v = parseFloat(String(s).replace(/\s/g,'').replace(',','.')); return isFinite(v) ? v : NaN; };
+function fmt(qty, unit){
+  if (unit === 'kg' || unit === 'g'){ const kg = unit==='g'?qty/1000:qty; return Math.abs(kg) >= 1 ? nf(kg,3)+' kg' : nf(kg*1000, kg*1000<10?1:0)+' g'; }
+  if (unit === 'l' || unit === 'ml'){ const l = unit==='ml'?qty/1000:qty; return Math.abs(l) >= 1 ? nf(l,3)+' l' : nf(l*1000,0)+' ml'; }
+  return nf(qty, 2)+' '+unit;
+}
+const toKg = (q,u) => u==='kg'?q:u==='g'?q/1000:u==='l'?q:u==='ml'?q/1000:null;   // l counted ≈ kg for dough weight
+const unitWeight = r => r.sections.filter(s=>secOn(r,s)).flatMap(s=>s.items).reduce((a,i)=>{const k=toKg(i.qty,i.unit);return a+(k??0)},0);
+const secOn = (r,s) => !s.optional || !!(st.opt[r.id]||{})[s.name];
+const countOf = r => st.counts[r.id] ?? r.defaultCount ?? 1;
+
+/* ---------- storage ---------- */
+function seed(){ try { return JSON.parse($('seed').textContent); } catch(e){ return []; } }
+function setSync(t){ $('sync').textContent = t; }
+function sortRecipes(){ recipes.sort((a,b)=>CATS.indexOf(a.category)-CATS.indexOf(b.category) || (a.order??999)-(b.order??999) || a.name.localeCompare(b.name,'de')); }
+
+async function saveRecipe(r){
+  r.updated = Date.now(); if (me()) r.updatedBy = me().name;
+  const i = recipes.findIndex(x=>x.id===r.id); if (i<0) recipes.push(r); else recipes[i]=r;
+  sortRecipes();
+  if (mode==='db'){ try { await db.doc('recipes/'+r.id).set(JSON.parse(JSON.stringify(r))); toast('Gespeichert'); } catch(e){ toast('Speichern fehlgeschlagen: '+(e.message||e)); } }
+  else { ls.set('rr.recipes', recipes); toast('Auf diesem Gerät gespeichert'); }
+}
+async function removeRecipe(id){
+  recipes = recipes.filter(x=>x.id!==id);
+  if (mode==='db'){ try { await db.doc('recipes/'+id).delete(); } catch(e){ toast('Löschen fehlgeschlagen'); } }
+  else ls.set('rr.recipes', recipes);
+}
+
+function startLocal(){
+  mode='local'; setTimeout(startUsers,0);
+  recipes = ls.get('rr.recipes', null) || seed();
+  sortRecipes(); setSync('Nur dieses Gerät'); render();
+}
+
+let gotData=false;
+async function startDb(){
+  try {
+    db = await window.claude?.use?.('db');
+  } catch(e){ db=null; }
+  if (!db){ if(!gotData) startLocal(); return; }
+  const timer = setTimeout(()=>{ if(!gotData){ setSync('Keine Verbindung'); if(!recipes.length) startLocal(); } }, 10000);
+  db.collection('recipes').onSnapshot(snap=>{
+    clearTimeout(timer);
+    if(!gotData) setTimeout(startUsers,0);
+    gotData=true; mode='db';
+    recipes = snap.docs.map(d=>({...d.data(), id:d.id}));
+    sortRecipes();
+    setSync(snap.metadata?.fromCache ? 'Offline' : 'Synchronisiert');
+    render();
+  }, err=>{ clearTimeout(timer); setSync('Sync-Fehler'); if(!recipes.length) startLocal(); });
+}
+
+/* ---------- list ---------- */
+const CHEV='<svg class="chev" viewBox="0 0 8 14"><path d="M1 1l6 6-6 6"/></svg>';
+function renderList(){
+  $('cats').innerHTML = ['Alle',...CATS].map(c=>`<button type="button" class="chip" data-cat="${esc(c)}" aria-pressed="${st.cat===c}">${esc(c)}</button>`).join('');
+  const q = st.q.trim().toLowerCase();
+  const vis = recipes.filter(r=>(st.cat==='Alle'||r.category===st.cat) && (!q || r.name.toLowerCase().includes(q) || r.sections.some(s=>s.items.some(i=>i.name.toLowerCase().includes(q)))));
+  if (!vis.length){ $('list').innerHTML = `<p class="empty">${recipes.length?'Keine Treffer':'Noch keine Rezepte'}</p>`; return; }
+  const groups=[]; for (const r of vis){ const g=groups.at(-1); if(g&&g.c===r.category) g.r.push(r); else groups.push({c:r.category,r:[r]}); }
+  $('list').innerHTML = groups.map(g=>`<div class="gh">${esc(g.c||'Sonstiges')}</div><div class="group">${g.r.map(r=>`<button type="button" class="cell ${st.sel===r.id?'sel':''}" data-id="${esc(r.id)}" aria-current="${st.sel===r.id}"><span class="t">${esc(r.name)}</span><span class="d">${esc(nf(countOf(r),2))} ${esc(r.countUnit||'')}</span>${CHEV}</button>`).join('')}</div>`).join('');
+}
+
+/* ---------- detail / calculator ---------- */
+const BACK='<svg viewBox="0 0 13 22" fill="none"><path d="M11 2 2 11l9 9"/></svg>';
+function navBar(left,title,right){ return `<div class="nav">${left}<span class="ttl">${title}</span>${right}</div>`; }
+function renderDetail(){
+  const app=$('app'), m=$('main');
+  if (st.edit){ app.classList.add('detail'); renderEdit(); return; }
+  const r = recipes.find(x=>x.id===st.sel);
+  if (!r){ app.classList.remove('detail'); m.innerHTML = '<p class="empty">Wähle ein Rezept aus.</p>'; return; }
+  app.classList.add('detail');
+  const n = countOf(r), w = unitWeight(r);
+  const allItems = r.sections.flatMap((s,si)=>s.items.map((it,ii)=>({...it,si,ii,sec:s.name})));
+  const one = r.countUnitOne || r.countUnit || 'Einheit';
+  let modeUi='';
+  if (st.calcMode==='anzahl'){
+    modeUi = `<label for="cnt">Anzahl ${esc(r.countUnit||'')}</label>
+    <input class="numin" id="cnt" inputmode="decimal" value="${esc(nf(n,3))}" aria-label="Anzahl">
+    <div class="stepper"><button type="button" data-step="-1" aria-label="weniger">−</button><button type="button" data-step="1" aria-label="mehr">+</button></div>
+    <div class="quick">${[0.5,1,2,5,10].map(v=>`<button type="button" data-set="${v}">${nf(v,1)}</button>`).join('')}<button type="button" data-set="${r.defaultCount}">Standard ${esc(nf(r.defaultCount,2))}</button></div>`;
+  } else if (st.calcMode==='gewicht'){
+    modeUi = `<label for="tgt">Gewünschtes Gesamtgewicht in kg</label>
+    <input class="numin" id="tgt" inputmode="decimal" placeholder="0" value="${esc(st.target)}">
+    <span class="lbl">1 ${esc(one)} wiegt ${esc(fmt(w,'kg'))} · ergibt <b id="nOut">${esc(nf(n,3))}</b> ${esc(r.countUnit||'')}</span>`;
+  } else {
+    const it = allItems[st.ing] || allItems[0];
+    modeUi = `<label for="ing">Ich habe von dieser Zutat</label>
+    <select id="ing">${allItems.map((x,k)=>`<option value="${k}" ${k===st.ing?'selected':''}>${esc(x.name)} (${esc(x.sec)})</option>`).join('')}</select>
+    <input class="numin" id="tgt" inputmode="decimal" placeholder="0" value="${esc(st.target)}" aria-label="Menge">
+    <span class="lbl">in ${esc(it?it.unit:'')} · ergibt <b id="nOut">${esc(nf(n,3))}</b> ${esc(r.countUnit||'')}</span>`;
+  }
+  const secs = r.sections.map(s=>{
+    const on = secOn(r,s);
+    const sum = s.items.reduce((a,i)=>a+(toKg(i.qty,i.unit)??0),0);
+    const rows = s.items.map(i=>`<div class="cell"><span class="t">${esc(i.name)}<small>je ${esc(one)} ${esc(fmt(i.qty,i.unit))}</small></span><span class="v val">${esc(fmt(i.qty*n,i.unit))}</span></div>`).join('');
+    return `<section class="sec ${on?'':'off'}"><div class="gh pro"><span>${esc(s.name)}</span>${s.optional?`<input type="checkbox" class="tog" data-opt="${esc(s.name)}" ${on?'checked':''} aria-label="${esc(s.name)} verwenden">`:''}</div>
+      <div class="group">${rows}${s.items.length>1?`<div class="cell sum"><span class="t">Summe</span><span class="v sumv">${esc(fmt(sum*n,'kg'))}</span></div>`:''}</div></section>`;
+  }).join('');
+  const meta = r.updatedBy?`Zuletzt geändert von ${esc(r.updatedBy)}${r.updated?' am '+esc(new Date(r.updated).toLocaleDateString('de-DE')):''}`:'';
+  m.innerHTML = navBar(`<button type="button" class="nb back" id="back">${BACK}Rezepte</button>`, '', `<button type="button" class="nb chef-only" id="editBtn">Bearbeiten</button>`)+`
+  <div class="wrap">
+  <h2 class="big">${esc(r.name)}</h2>
+  <p class="sub">${esc(r.unitLabel||'')}</p>
+  <div class="seg" role="group" aria-label="Umrechnen nach">${[['anzahl','Anzahl'],['gewicht','Teiggewicht'],['zutat','Nach Zutat']].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${st.calcMode===k}">${l}</button>`).join('')}</div>
+  <div class="hero">
+    ${modeUi}
+    <div class="total"><span>Gesamt für <span id="nTot">${esc(nf(n,3))}</span> ${esc(r.countUnit||'')}</span><b id="tot">${esc(fmt(w*n,'kg'))}</b></div>
+  </div>
+  ${secs}
+  ${r.notes?`<div class="gh pro">Notizen</div><div class="group"><div class="cell notes">${esc(r.notes)}</div></div>`:''}
+  ${meta?`<p class="gf" style="margin-top:14px">${meta}</p>`:''}
+  </div>`;
+}
+
+function setCount(r, v, keepInput){
+  if (!(v>=0)) return;
+  st.counts[r.id] = Math.round(v*10000)/10000; ls.set('rr.counts', st.counts);
+  const f = document.activeElement?.id;
+  renderList(); renderDetail();
+  if (keepInput && f && $(f)){ const e=$(f); e.focus(); const l=e.value.length; try{e.setSelectionRange(l,l)}catch(_){} }
+}
+
+/* ---------- edit ---------- */
+function blankItem(){ return {name:'',qty:0,unit:'kg'}; }
+function renderEdit(){
+  const r = st.edit, m = $('main');
+  const isNew = !recipes.some(x=>x.id===r.id);
+  const opt=(list,cur)=>[...list,...(list.includes(cur)?[]:[cur])].map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('');
+  m.innerHTML = navBar(`<button type="button" class="nb" id="cancel">Abbrechen</button>`, isNew?'Neues Rezept':'Bearbeiten', `<button type="button" class="nb" id="save"><b>Fertig</b></button>`)+`
+  <div class="wrap ed">
+  <div class="gh" style="margin-top:20px">Rezept</div>
+  <div class="group">
+    <label class="cell"><span class="lab">Name</span><input class="r" data-f="name" value="${esc(r.name)}" placeholder="Pflichtfeld"></label>
+    <label class="cell"><span class="lab">Kategorie</span><select class="r" data-f="category">${opt(CATS,r.category)}</select></label>
+  </div>
+  <div class="gh">Grundeinheit</div>
+  <div class="group">
+    <label class="cell"><span class="lab">Beschreibung</span><input class="r" data-f="unitLabel" value="${esc(r.unitLabel)}" placeholder="Mengen je 1 Ballen"></label>
+    <label class="cell"><span class="lab">Einzahl</span><input class="r" data-f="countUnitOne" value="${esc(r.countUnitOne)}" placeholder="Ballen"></label>
+    <label class="cell"><span class="lab">Mehrzahl</span><input class="r" data-f="countUnit" value="${esc(r.countUnit)}" placeholder="Ballen"></label>
+    <label class="cell"><span class="lab">Standard-Anzahl</span><input class="r" data-f="defaultCount" inputmode="decimal" value="${esc(nf(r.defaultCount??1,4))}"></label>
+  </div>
+  <p class="gf">Alle Mengen gelten für 1 Grundeinheit.</p>
+  ${r.sections.map((s,si)=>`
+    <div class="gh"><span>Abschnitt ${si+1}</span>${si>0?`<button type="button" class="nb" style="min-height:28px;font-size:13px" data-up="${si}">Nach oben</button>`:''}</div>
+    <div class="group">
+    <div class="cell shead"><input class="n" style="flex:1" data-s="${si}" data-sf="name" value="${esc(s.name)}" aria-label="Name des Abschnitts" placeholder="Name, z. B. Teig"></div>
+    <label class="cell"><span class="t">Optionale Zugabe</span><input type="checkbox" class="tog" data-s="${si}" data-sf="optional" ${s.optional?'checked':''}></label>
+    ${s.items.map((it,ii)=>`<div class="cell irow">
+      <button type="button" class="minus" data-del="${si}:${ii}" aria-label="Zutat löschen"></button>
+      <input class="n" data-s="${si}" data-i="${ii}" data-if="name" value="${esc(it.name)}" aria-label="Zutat" placeholder="Zutat">
+      <input class="q" data-s="${si}" data-i="${ii}" data-if="qty" inputmode="decimal" value="${esc(nf(it.qty,6))}" aria-label="Menge">
+      <select class="u" data-s="${si}" data-i="${ii}" data-if="unit" aria-label="Einheit">${opt(UNITS,it.unit)}</select></div>`).join('')}
+    <button type="button" class="cell add" data-additem="${si}"><span class="plus"></span>Zutat hinzufügen</button>
+    </div>
+    <div class="group" style="margin-top:8px"><button type="button" class="cell btnrow red" data-delsec="${si}">Abschnitt löschen</button></div>`).join('')}
+  <div class="group" style="margin-top:22px"><button type="button" class="cell add" id="addSec"><span class="plus"></span>Abschnitt hinzufügen (z. B. Quellstück)</button></div>
+  <div class="gh">Notizen</div>
+  <div class="group"><div class="cell"><textarea data-f="notes" placeholder="Backzeit, Temperatur, Hinweise">${esc(r.notes||'')}</textarea></div></div>
+  ${isNew?'':`<div class="group" style="margin-top:30px"><button type="button" class="cell btnrow" id="dup">Kopie anlegen</button><button type="button" class="cell btnrow red" id="del">Rezept löschen</button></div>`}
+  </div>`;
+}
+function slug(s){ return (s||'rezept').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'rezept'; }
+function newId(name){ let id=slug(name), k=2; while(recipes.some(r=>r.id===id)) id=slug(name)+'-'+(k++); return id; }
+
+/* ---------- dialogs ---------- */
+function dialog(html){ $('dlgBox').innerHTML=html; $('dlg').classList.add('on'); }
+function closeDlg(){ $('dlg').classList.remove('on'); }
+let tt; function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>e.classList.remove('on'),2200); }
+
+function render(){ applyRole(); renderList(); renderDetail(); snap(); }
+function snap(){ window.claude?.hot?.snapshot?.(()=>({sel:st.sel,cat:st.cat,q:st.q,calcMode:st.calcMode,edit:st.edit})); }
+
+/* ---------- events ---------- */
+document.addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  const r = recipes.find(x=>x.id===st.sel);
+  if (b.dataset.cat){ st.cat=b.dataset.cat; renderList(); return; }
+  if (b.dataset.id){ st.sel=b.dataset.id; st.target=''; st.ing=0; if(location.hash!=='#'+st.sel) history.replaceState(null,'','#'+st.sel); render(); window.scrollTo(0,0); return; }
+  if (b.id==='back'){ st.sel=null; history.replaceState(null,'',location.pathname+location.search); render(); return; }
+  if (b.dataset.mode){ st.calcMode=b.dataset.mode; st.target=''; renderDetail(); return; }
+  if (b.dataset.step && r){ setCount(r, Math.max(0, Math.round((countOf(r)+Number(b.dataset.step))*1000)/1000)); return; }
+  if (b.dataset.set && r){ setCount(r, Number(b.dataset.set)); return; }
+  if (b.id==='editBtn' && r && isChef()){ st.edit = JSON.parse(JSON.stringify(r)); render(); window.scrollTo(0,0); return; }
+  if (b.id==='newBtn' && isChef()){ st.edit = {id:'', name:'', category: st.cat!=='Alle'?st.cat:'Brötchen', unitLabel:'Mengen je 1 Ballen', countUnit:'Ballen', countUnitOne:'Ballen', defaultCount:1, sections:[{name:'Teig',items:[blankItem()]}], notes:''}; render(); window.scrollTo(0,0); return; }
+  // edit mode
+  const ed = st.edit;
+  if (ed){
+    if (b.dataset.additem!=null){ ed.sections[+b.dataset.additem].items.push(blankItem()); renderEdit(); const s=+b.dataset.additem; const inp=document.querySelector(`[data-s="${s}"][data-i="${ed.sections[s].items.length-1}"][data-if="name"]`); inp?.focus(); return; }
+    if (b.dataset.del){ const [s,i]=b.dataset.del.split(':').map(Number); ed.sections[s].items.splice(i,1); renderEdit(); return; }
+    if (b.dataset.delsec!=null){ ed.sections.splice(+b.dataset.delsec,1); renderEdit(); return; }
+    if (b.dataset.up!=null){ const s=+b.dataset.up; [ed.sections[s-1],ed.sections[s]]=[ed.sections[s],ed.sections[s-1]]; renderEdit(); return; }
+    if (b.id==='addSec'){ ed.sections.push({name:'',items:[blankItem()]}); renderEdit(); return; }
+    if (b.id==='cancel'||b.id==='cancel2'){ st.edit=null; render(); return; }
+    if (b.id==='save'){
+      if (!ed.name.trim()){ toast('Bitte einen Namen eingeben'); return; }
+      ed.name=ed.name.trim();
+      ed.sections = ed.sections.map(s=>({...s, name:(s.name||'').trim()||'Teig', items:s.items.filter(i=>i.name.trim()).map(i=>({...i,name:i.name.trim()}))})).filter(s=>s.items.length);
+            if (!ed.id) ed.id = newId(ed.name);
+      const done = ed; st.edit=null; st.sel=done.id; history.replaceState(null,'','#'+done.id);
+      saveRecipe(done); render(); return;
+    }
+    if (b.id==='dup'){ const c=JSON.parse(JSON.stringify(ed)); c.name=ed.name+' (Kopie)'; c.id=newId(c.name); st.edit=null; st.sel=c.id; saveRecipe(c); render(); toast('Kopie angelegt'); return; }
+    if (b.id==='del'){ dialog(`<h3>„${esc(ed.name)}“ löschen?</h3><p>Das Rezept wird auf allen Geräten entfernt. Tipp: Vorher unter „Daten“ eine Sicherung kopieren.</p><div class="row"><button type="button" class="btn danger" id="delOk">Endgültig löschen</button><button type="button" class="btn" id="dlgClose">Abbrechen</button></div>`); return; }
+  }
+  if (b.id==='delOk' && st.edit){ const id=st.edit.id; st.edit=null; st.sel=null; closeDlg(); removeRecipe(id).then(()=>{render();toast('Gelöscht');}); render(); return; }
+  if (b.id==='dlgClose'){ closeDlg(); return; }
+  if (b.id==='dataBtn'){
+    dialog(`<h3>Daten &amp; Sicherung</h3>
+    <p>${mode==='db'?'Deine Rezepte werden auf deiner NAS gespeichert und sind auf iPad und iPhone gleich.':'Die Rezepte sind nur auf diesem Gerät gespeichert.'} ${recipes.length} Rezepte · App-Version ${APP_VERSION}</p><p id="nasUpd"></p>
+    <p>Sicherung: Text kopieren und z. B. in Notizen ablegen. Zum Wiederherstellen eine Sicherung unten einfügen.</p>
+    <textarea id="bk" aria-label="Sicherung">${esc(JSON.stringify({app:'rezeptrechner',version:1,recipes},null,1))}</textarea>
+    <div class="row"><button type="button" class="btn pri" id="copyBk">Sicherung kopieren</button>${mode==='db'?'<a class="btn" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" href="api/backup" download>Sicherung als Datei</a>':''}<button type="button" class="btn chef-only" id="usersBtn">Benutzer verwalten</button><button type="button" class="btn chef-only" id="impBk">Eingefügte Sicherung übernehmen</button><button type="button" class="btn" id="dlgClose">Schließen</button></div>`); return;
+  }
+  if (b.id==='copyBk'){ navigator.clipboard?.writeText($('bk').value).then(()=>toast('Kopiert'),()=>{ $('bk').select(); toast('Bitte manuell kopieren'); }); return; }
+  if (b.id==='impBk' && isChef()){
+    let data; try { data = JSON.parse($('bk').value); } catch(err){ toast('Text ist keine gültige Sicherung'); return; }
+    const list = Array.isArray(data)?data:data.recipes;
+    if (!Array.isArray(list)||!list.every(x=>x&&x.name&&Array.isArray(x.sections))){ toast('Text ist keine gültige Sicherung'); return; }
+    dialog(`<h3>${list.length} Rezepte übernehmen?</h3><p>Rezepte mit gleichem Namen werden überschrieben, alle anderen bleiben erhalten.</p><div class="row"><button type="button" class="btn pri" id="impOk">Übernehmen</button><button type="button" class="btn" id="dlgClose">Abbrechen</button></div>`);
+    pendingImport = list; return;
+  }
+  if (b.id==='impOk' && pendingImport){ (async()=>{ for (const x of pendingImport){ const ex=recipes.find(r=>r.name===x.name); const c={...x, id: ex?ex.id:(x.id&&!recipes.some(r=>r.id===x.id)?slug(x.id):newId(x.name))}; await saveRecipe(c);} pendingImport=null; closeDlg(); render(); toast('Sicherung übernommen'); })(); return; }
+});
+let pendingImport=null;
+$('dlg').addEventListener('click', e=>{ if(e.target.id==='dlg' && !(users.length && !me())) closeDlg(); });
+
+document.addEventListener('input', e=>{
+  const t=e.target, r=recipes.find(x=>x.id===st.sel);
+  if (t.id==='q'){ st.q=t.value; renderList(); return; }
+  if (t.id==='cnt' && r){ const v=parseNum(t.value); if(v>=0){ st.counts[r.id]=v; ls.set('rr.counts',st.counts); updateTotals(r); renderList(); } return; }
+  if (t.id==='tgt' && r){ st.target=t.value; const v=parseNum(t.value); if(!(v>0)) return;
+    let n=null;
+    if (st.calcMode==='gewicht'){ const w=unitWeight(r); if(w>0) n=v/w; }
+    else { const it=r.sections.flatMap(s=>s.items)[st.ing]; if(it&&it.qty>0) n=v/it.qty; }
+    if (n!=null){ st.counts[r.id]=Math.round(n*10000)/10000; ls.set('rr.counts',st.counts); updateTotals(r); renderList(); } return; }
+  if (st.edit){
+    const ed=st.edit;
+    if (t.dataset.f){ ed[t.dataset.f] = t.dataset.f==='defaultCount' ? (parseNum(t.value)||0) : t.value; return; }
+    if (t.dataset.if){ const it=ed.sections[+t.dataset.s].items[+t.dataset.i]; it[t.dataset.if] = t.dataset.if==='qty' ? (parseNum(t.value)||0) : t.value; return; }
+    if (t.dataset.sf){ const s=ed.sections[+t.dataset.s]; s[t.dataset.sf] = t.type==='checkbox'?t.checked:t.value; return; }
+  }
+});
+document.addEventListener('change', e=>{
+  const t=e.target, r=recipes.find(x=>x.id===st.sel);
+  if (t.dataset.opt && r){ st.opt[r.id]={...(st.opt[r.id]||{}),[t.dataset.opt]:t.checked}; ls.set('rr.opt',st.opt); renderDetail(); return; }
+  if (t.id==='ing' && r){ st.ing=+t.value; st.target=''; renderDetail(); return; }
+  if (t.id==='cnt' && r){ renderDetail(); return; }
+});
+function updateTotals(r){
+  const n=countOf(r), w=unitWeight(r);
+  $('tot').textContent = fmt(w*n,'kg'); if($('nTot')) $('nTot').textContent=nf(n,3); if($('nOut')) $('nOut').textContent=nf(n,3);
+  const cells=[...document.querySelectorAll('#main .val')]; let k=0;
+  for (const s of r.sections) for (const i of s.items){ if(cells[k]) cells[k].textContent=fmt(i.qty*n,i.unit); k++; }
+  const sums=[...document.querySelectorAll('#main .sumv')]; let j=0;
+  for (const s of r.sections) if (s.items.length>1){ if(sums[j]) sums[j].textContent=fmt(s.items.reduce((a,i)=>a+(toKg(i.qty,i.unit)??0),0)*n,'kg'); j++; }
+}
+addEventListener('hashchange', ()=>{ const h=location.hash.slice(1); if(h && recipes.some(r=>r.id===h)){ st.sel=h; render(); } });
+
+
+
+/* ---------- Benutzer ---------- */
+let users = [], usersLoaded = false, curUser = ls.get('rr.user', null), pendingUser = null;
+const me = () => users.find(u=>u.id===curUser) || null;
+const isChef = () => !users.length || me()?.role==='chef';
+async function hashPin(pin){
+  try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('rr-gath:'+pin)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
+  catch(e){ return window.nasSha256Hex ? window.nasSha256Hex('rr-gath:'+pin) : 'p:'+pin; }
+}
+function applyRole(){
+  document.body.classList.toggle('ro', !isChef());
+  const b=$('userBtn'); const u=me();
+  b.hidden = !users.length; b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>'+esc(u ? u.name : 'Anmelden');
+  if (!isChef() && st.edit){ st.edit=null; }
+}
+function startUsers(){
+  if (mode==='db'){
+    db.collection('users').onSnapshot(snap=>{ users = snap.docs.map(d=>({...d.data(), id:d.id})).sort((a,b)=>a.name.localeCompare(b.name,'de')); usersLoaded=true; afterUsers(); }, ()=>{ usersLoaded=true; afterUsers(); });
+  } else { users = ls.get('rr.users', []); usersLoaded=true; afterUsers(); }
+}
+function afterUsers(){
+  if (users.length && !me()) showLogin(); else render();
+}
+async function saveUser(u){
+  const i=users.findIndex(x=>x.id===u.id); if(i<0) users.push(u); else users[i]=u;
+  users.sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  if (mode==='db'){ try{ await db.doc('users/'+u.id).set(JSON.parse(JSON.stringify(u))); }catch(e){ toast('Speichern fehlgeschlagen'); } }
+  else ls.set('rr.users', users);
+}
+async function deleteUser(id){
+  users = users.filter(u=>u.id!==id);
+  if (mode==='db'){ try{ await db.doc('users/'+id).delete(); }catch(e){ toast('Löschen fehlgeschlagen'); } }
+  else ls.set('rr.users', users);
+}
+function login(u){ curUser=u.id; ls.set('rr.user', u.id); closeDlg(); render(); toast('Hallo '+u.name); }
+function showLogin(){
+  dialog(`<h3>Wer bist du?</h3><div class="who">${users.map(u=>`<button type="button" data-login="${esc(u.id)}" data-ini="${esc(u.name.slice(0,1).toUpperCase())}">${esc(u.name)}</button>`).join('')}</div>`);
+}
+function showPin(u){
+  pendingUser=u;
+  dialog(`<h3>PIN für ${esc(u.name)}</h3><input class="f pin" id="pinIn" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN"><div class="row"><button type="button" class="btn pri" id="pinOk">Anmelden</button><button type="button" class="btn" id="backLogin">Zurück</button></div>`);
+  setTimeout(()=>$('pinIn')?.focus(),50);
+}
+function showUsers(){
+  const chefs = users.filter(u=>u.role==='chef').length;
+  dialog(`<h3>Benutzer</h3>
+  ${users.length?'':'<p>Noch keine Benutzer. Lege zuerst dich selbst als Chef an. Danach meldet sich jeder in der App mit seinem Namen an.</p>'}
+  <div class="ulist">${users.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b><br><small>${u.role==='chef'?'Chef: darf alles':'Mitarbeiter: nur rechnen'}${u.pin?' · mit PIN':''}</small></span>
+    <span class="row"><button type="button" class="btn" data-uedit="${esc(u.id)}">Ändern</button></span></div>`).join('')}</div>
+  <div class="row"><button type="button" class="btn pri" id="uNew">+ Benutzer anlegen</button><button type="button" class="btn" id="dlgClose">Schließen</button></div>
+  <p style="font-size:13px;color:var(--mute)">Rollen: Chef darf Rezepte anlegen, ändern, löschen und Benutzer verwalten. Mitarbeiter sehen alle Rezepte und können Mengen umrechnen.</p>`);
+}
+function showUserForm(u){
+  const isNew=!u; u=u||{id:'',name:'',role: users.length?'mitarbeiter':'chef',pin:''};
+  pendingUser=u;
+  const lastChef = !isNew && u.role==='chef' && users.filter(x=>x.role==='chef').length<=1;
+  dialog(`<h3>${isNew?'Benutzer anlegen':'Benutzer ändern'}</h3>
+  <label>Name<input class="f" id="uName" value="${esc(u.name)}" placeholder="z. B. Lisa" autocomplete="off"></label>
+  <label>Rolle<select class="f" id="uRole" ${lastChef||!users.length?'disabled':''}><option value="chef" ${u.role==='chef'?'selected':''}>Chef (darf alles)</option><option value="mitarbeiter" ${u.role!=='chef'?'selected':''}>Mitarbeiter (nur rechnen)</option></select></label>
+  <label>PIN (optional, 4–6 Ziffern)${u.pin?' – leer lassen, um sie zu behalten':''}<input class="f pin" id="uPin" type="password" inputmode="numeric" autocomplete="new-password" aria-label="PIN"></label>
+  ${u.pin?'<label class="row" style="display:flex;color:var(--ink)"><input type="checkbox" id="uPinDel"> PIN entfernen</label>':''}
+  <div class="row"><button type="button" class="btn pri" id="uSave">Speichern</button><button type="button" class="btn" id="uBack">Zurück</button>
+  ${isNew||lastChef||u.id===curUser?'':'<button type="button" class="btn danger" id="uDel">Löschen</button>'}</div>
+  ${lastChef?'<p style="font-size:13px;color:var(--mute)">Es muss immer mindestens einen Chef geben.</p>':''}`);
+  setTimeout(()=>$('uName')?.focus(),50);
+}
+document.addEventListener('click', async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if (b.dataset.login){ const u=users.find(x=>x.id===b.dataset.login); if(!u) return; if(u.pin) showPin(u); else login(u); return; }
+  if (b.id==='backLogin'){ showLogin(); return; }
+  if (b.id==='pinOk'){ const u=pendingUser; if(!u) return; if (await hashPin($('pinIn').value.trim())===u.pin) login(u); else { $('pinIn').value=''; toast('Falsche PIN'); } return; }
+  if (b.id==='userBtn'){
+    const u=me();
+    dialog(`<h3>${u?'Angemeldet als '+esc(u.name):'Nicht angemeldet'}</h3><div class="row"><button type="button" class="btn pri" id="switchUser">Benutzer wechseln</button>${isChef()?'<button type="button" class="btn" id="usersBtn">Benutzer verwalten</button>':''}<button type="button" class="btn" id="dlgClose">Schließen</button></div>`); return; }
+  if (b.id==='switchUser'){ curUser=null; ls.set('rr.user',null); st.edit=null; applyRole(); showLogin(); return; }
+  if (b.id==='usersBtn'){ if(isChef()) showUsers(); return; }
+  if (b.id==='uNew'){ showUserForm(null); return; }
+  if (b.dataset.uedit){ showUserForm(users.find(x=>x.id===b.dataset.uedit)); return; }
+  if (b.id==='uBack'){ showUsers(); return; }
+  if (b.id==='uSave'){
+    const u={...pendingUser}; const name=$('uName').value.trim();
+    if (!name){ toast('Bitte einen Namen eingeben'); return; }
+    if (users.some(x=>x.id!==u.id && x.name.toLowerCase()===name.toLowerCase())){ toast('Diesen Namen gibt es schon'); return; }
+    u.name=name; u.role = users.length ? $('uRole').value : 'chef';
+    if (!users.some(x=>x.role==='chef'&&x.id!==u.id)) u.role='chef';
+    const pin=$('uPin').value.trim();
+    if (pin && !/^\d{4,6}$/.test(pin)){ toast('PIN: 4 bis 6 Ziffern'); return; }
+    if (pin) u.pin = await hashPin(pin); else if ($('uPinDel')?.checked) u.pin='';
+    const first=!users.length;
+    if (!u.id){ u.id = slug(name)+'-'+Math.random().toString(36).slice(2,6); u.created=Date.now(); }
+    await saveUser(u);
+    if (first || !me()){ curUser=u.id; ls.set('rr.user',u.id); }
+    render(); showUsers(); toast('Benutzer gespeichert'); return;
+  }
+  if (b.id==='uDel'){ const u=pendingUser; dialog(`<h3>${esc(u.name)} löschen?</h3><div class="row"><button type="button" class="btn danger" id="uDelOk">Löschen</button><button type="button" class="btn" id="uBack">Abbrechen</button></div>`); return; }
+  if (b.id==='uDelOk'){ await deleteUser(pendingUser.id); pendingUser=null; render(); showUsers(); return; }
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target.id==='pinIn') $('pinOk')?.click(); });
+
+/* ---------- photo → recipe ---------- */
+let sample=null, photoAbort=null;
+(async()=>{ try{ sample = await window.claude?.use?.('sample'); const lim = sample && await sample.limits?.(); if (sample && (!lim || lim.images)) $('photoBtn').hidden=false; }catch(e){} })();
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url;});
+    const k=Math.min(1,1800/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas'); c.width=Math.round(img.naturalWidth*k); c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(b=>ok(b||file),'image/jpeg',0.85));
+  } finally { URL.revokeObjectURL(url); }
+}
+const PROMPT = `Du bekommst ein oder mehrere Fotos eines Rezepts (Backstube/Bäckerei, evtl. handschriftlich, aus einem Buch oder eine Tabelle).
+Lies das Rezept vollständig aus und gib NUR ein JSON-Objekt in genau diesem Format zurück:
+{"name": string, "category": "Brötchen"|"Brot"|"Grundteige"|"Kuchen & Massen", "unitLabel": string, "countUnitOne": string, "countUnit": string, "defaultCount": number,
+ "sections": [{"name": string, "optional": boolean, "items": [{"name": string, "qty": number, "unit": "kg"|"g"|"l"|"ml"|"Stück"|"Blatt"|"Dose"|"Glas"|"Pck"}]}],
+ "notes": string}
+Regeln:
+- Die Mengen in "qty" gelten für GENAU 1 Grundeinheit (countUnitOne). Wenn das Rezept für z. B. 1 Blech, 1 Ballen, 1 Brot oder 1 kg Teig angegeben ist, nimm das als Grundeinheit. Wenn das Rezept eine Gesamtmenge für mehrere Stück angibt (z. B. "ergibt 20 Brötchen"), nimm als Grundeinheit "Rezept" (countUnitOne "Rezept", countUnit "Rezepte") und übernimm die Mengen wie geschrieben; schreibe die Stückzahl in notes.
+- unitLabel beschreibt das, z. B. "Mengen je 1 Ballen (2,3 kg Teig)" oder "Mengen je 1 Rezept".
+- defaultCount = 1, außer auf dem Foto steht eine konkrete Produktionsmenge.
+- Gewichte immer in kg oder g, Flüssigkeiten in l/ml (Wasser darf kg sein). Zahlen als Dezimalzahl mit Punkt. Eier als Stück, wenn in Stück angegeben.
+- Gruppiere Zutaten in Abschnitte wie auf dem Foto (z. B. Vorteig, Quellstück, Teig, Füllung, Streusel). Ohne erkennbare Abschnitte: ein Abschnitt "Teig".
+- Backtemperatur, Zeiten, Arbeitsschritte und unsichere/unleserliche Stellen kurz in "notes" (auf Deutsch).
+- Erfinde keine Zutaten. Wenn eine Menge unleserlich ist, setze qty 0 und erwähne es in notes.
+- Wenn kein Rezept zu erkennen ist, gib {"error": "kurze Begründung"} zurück.`;
+async function photoToRecipe(files){
+  if (!sample||!files.length) return;
+  const urls=[...files].map(f=>URL.createObjectURL(f));
+  photoAbort=new AbortController();
+  dialog(`<h3>Rezept wird erkannt …</h3><div class="prev">${urls.map(u=>`<img src="${u}" alt="">`).join('')}</div><div class="row"><div class="spin"></div><span>Das dauert meist 10–30 Sekunden.</span></div><div class="row"><button type="button" class="btn" id="photoCancel">Abbrechen</button></div>`);
+  try{
+    const images = await Promise.all([...files].slice(0,4).map(shrink));
+    const res = await sample.json(PROMPT,{images, modelTier:'default', signal:photoAbort.signal});
+    if (!res || res.error || !Array.isArray(res.sections)) throw {message: res?.error || 'Kein Rezept erkannt'};
+    const units=['kg','g','l','ml','Stück','Blatt','Dose','Glas','Pck'];
+    const r = {id:'', name:String(res.name||'Neues Rezept'), category: CATS.includes(res.category)?res.category:'Brötchen',
+      unitLabel:String(res.unitLabel||'Mengen je 1 Rezept'), countUnitOne:String(res.countUnitOne||'Rezept'), countUnit:String(res.countUnit||'Rezepte'),
+      defaultCount: Number(res.defaultCount)>0?Number(res.defaultCount):1,
+      sections: res.sections.map(s=>({name:String(s.name||'Teig'), ...(s.optional?{optional:true}:{}), items:(Array.isArray(s.items)?s.items:[]).map(i=>({name:String(i.name||''), qty:Number(i.qty)||0, unit: units.includes(i.unit)?i.unit:'kg'}))})).filter(s=>s.items.length),
+      notes: String(res.notes||'') + (res.notes?'\n':'') + 'Aus Foto erkannt – bitte Mengen prüfen.'};
+    if (!r.sections.length) throw {message:'Keine Zutaten erkannt'};
+    closeDlg(); st.edit=r; render(); window.scrollTo(0,0); toast('Bitte prüfen und speichern');
+  } catch(e){
+    if (e?.name==='AbortError'||photoAbort?.signal.aborted){ closeDlg(); return; }
+    const msg = e?.code==='rate_limited' ? 'Gerade zu viele Anfragen. Bitte in ein paar Minuten nochmal.' : e?.code==='not_granted' ? 'Die Foto-Erkennung wurde nicht erlaubt.' : (e?.message||'Unbekannter Fehler');
+    dialog(`<h3>Erkennung hat nicht geklappt</h3><p>${esc(msg)}</p><p>Tipp: Foto gerade und hell aufnehmen, das ganze Rezept muss sichtbar sein.</p><div class="row"><button type="button" class="btn" id="dlgClose">Schließen</button></div>`);
+  } finally { urls.forEach(u=>setTimeout(()=>URL.revokeObjectURL(u),60000)); photoAbort=null; }
+}
+$('photoBtn').addEventListener('click',()=>{ if(!isChef()) return; $('photoIn').value=''; $('photoIn').click(); });
+$('photoIn').addEventListener('change',e=>photoToRecipe(e.target.files));
+document.addEventListener('click',e=>{ if(e.target.closest('#photoCancel')){ photoAbort?.abort(); closeDlg(); } });
+
+/* ---------- boot ---------- */
+function start(d){
+  Object.assign(st, {sel:d.sel??null, cat:d.cat??'Alle', q:d.q??'', calcMode:d.calcMode??'anzahl', edit:d.edit??null});
+  const h=location.hash.slice(1); if (h) st.sel=h;
+  $('q').value=st.q;
+  render();
+  startDb();
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
