@@ -1,6 +1,6 @@
 // Service Worker: hält die App-Dateien auf iPhone/iPad vor, damit der Rezeptrechner auch ohne Verbindung zur NAS startet.
 // Online wird immer zuerst die NAS gefragt (so kommen Updates sofort an), offline der gespeicherte Stand genutzt.
-const CACHE = 'rezeptrechner-v2';
+const CACHE = 'rezeptrechner-v3';
 const SHELL = ['./', 'index.html', 'nas.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,8 +19,10 @@ self.addEventListener('fetch', (e) => {
       const t = setTimeout(() => ctrl.abort(), 4000);
       const res = await fetch(e.request, { signal: ctrl.signal, cache: 'no-store' });
       clearTimeout(t);
-      if (res.ok) cache.put(e.request, res.clone());
-      return res;
+      if (res.ok) { cache.put(e.request, res.clone()); return res; }
+      // z. B. 403 außerhalb des Heimnetzes: lieber den gespeicherten Stand zeigen
+      const hit = await cache.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await cache.match('index.html'));
+      return hit || res;
     } catch (err) {
       const hit = await cache.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await cache.match('index.html'));
       return hit || Response.error();

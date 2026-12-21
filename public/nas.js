@@ -90,7 +90,9 @@
         try {
           if (op.del) await api('DELETE', url); else await api('PUT', url, op.data);
         } catch (e) {
-          if (e.status && e.status < 500 && e.status !== 401 && e.status !== 408) { console.warn('Änderung verworfen', op, e); }
+          // Nur verwerfen, wenn die App selbst die Änderung ablehnt (400/404). Alles andere, z. B. 403 außerhalb
+          // des Heimnetzes oder kein Netz, heißt: NAS gerade nicht erreichbar, später nochmal versuchen.
+          if (e.status === 400 || e.status === 404) { console.warn('Änderung verworfen', op, e); }
           else { online = false; break; }            // NAS nicht erreichbar: später nochmal
         }
         queue.shift(); LS.set('nas.queue', queue);
