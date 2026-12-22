@@ -230,7 +230,9 @@ button.cell:active,.cell.sel{background:var(--cell2)}
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-title" content="Rezeptrechner">
+<link rel="stylesheet" href="buero.css">
 <script src="nas.js"></script>
+<script type="module" src="buero.js"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -262,7 +264,7 @@ button.cell:active,.cell.sel{background:var(--cell2)}
 <script type="application/json" id="seed">[]</script>
 <script>
 {
-const APP_VERSION = '1.6';
+const APP_VERSION = '1.7';
 const CATS = ['Brötchen','Brot','Grundteige','Kuchen & Massen'];
 const UNITS = ['kg','g','l','ml','Stück','EL','TL','Prise','Blatt','Dose','Glas','Pck'];
 const GU = [['Ballen','Ballen'],['Blech','Bleche'],['Brot','Brote'],['Stück','Stück'],['kg','kg'],['Rezept','Rezepte'],['Form','Formen'],['Ring','Ringe'],['Nussstange','Nussstangen'],['Liter','Liter']];
@@ -357,6 +359,7 @@ function renderList(){
 const BACK='<svg viewBox="0 0 13 22" fill="none"><path d="M11 2 2 11l9 9"/></svg>';
 function navBar(left,title,right){ return `<div class="nav">${left}<span class="ttl">${title}</span>${right}</div>`; }
 function renderDetail(){
+  if (window.rrBuero && window.rrBuero.aktiv()){ window.rrBuero.render(); return; }   // Rechnungen/Preislisten (nur NAS-Version)
   const app=$('app'), m=$('main');
   if (st.edit){ app.classList.add('detail'); renderEdit(); return; }
   const r = recipes.find(x=>x.id===st.sel);
@@ -816,6 +819,9 @@ async function photoToRecipe(files){
 $('photoBtn').addEventListener('click',()=>{ if(!isChef()) return; $('photoIn').value=''; $('photoIn').click(); });
 $('photoIn').addEventListener('change',e=>photoToRecipe(e.target.files));
 document.addEventListener('click',e=>{ if(e.target.closest('#photoCancel')){ photoAbort?.abort(); closeDlg(); } });
+
+/* ---------- Schnittstelle für Rechnungen und Preislisten (buero.js, nur NAS-Version) ---------- */
+window.rr = {esc, toast, dialog, closeDlg, render, isChef, ls, parseNum, nf, navBar, BACK, CHEV};
 
 /* ---------- boot ---------- */
 function start(d){

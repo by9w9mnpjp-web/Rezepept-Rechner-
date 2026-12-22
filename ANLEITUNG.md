@@ -8,6 +8,21 @@ Der Rezeptrechner läuft auf der NAS **Gath** im Container Manager (Projekt `rez
 - iPhone/iPad: Adresse in Safari öffnen → Teilen → **„Zum Home-Bildschirm“**. Dann erscheint das Rezeptrechner-Icon wie eine normale App.
 - Benutzer: Zahnrad → „Benutzer verwalten“. Zuerst dich als **Chef** anlegen (mit PIN), danach die Mitarbeiter.
 
+## Preislisten
+
+Unten auf „Preislisten“ tippen. Ein Chef kann Listen, Gruppen und Artikel anlegen und Preise ändern. „Bearbeiten“ zeigt alle Preise auf einmal zum schnellen Ändern. „Als PDF teilen oder drucken“ öffnet das Teilen-Menü (WhatsApp, Mail, Drucken). Auf dem PDF steht der Tag der letzten Änderung als „Stand“.
+
+## Rechnungen
+
+Nur für Chefs und mit eigener PIN, die auf der NAS geprüft wird. Zum Schreiben muss das Gerät die NAS erreichen.
+
+- **Einmalig:** PIN festlegen, danach „Betriebsdaten und Vorgaben“ ausfüllen.
+- **Schreiben:** Mit + beginnen, Kunde wählen, Artikel aus der Preisliste übernehmen, „Rechnung fertigstellen“. Die Nummer besteht aus laufender Nummer im Monat, Monat und Jahr (011226 = erste Rechnung im Dezember 2026).
+- **Wiederholen:** Beim Kunden „Letzte Rechnung wiederholen“ antippen und nur die Stückzahlen ändern.
+- **Fertige Rechnungen** sind gesperrt. Fehler werden storniert, dabei entsteht eine Stornorechnung.
+- **Archiv:** `Medien/docker/rezeptrechner/data/rechnungen/<Jahr>/`. Diese Dateien nicht ändern oder löschen und unbedingt in Hyper Backup aufnehmen. Rechnungen müssen acht Jahre aufbewahrt werden.
+- **PIN vergessen:** Datei `data/rechnungen/zugang.json` löschen und den Container neu starten, dann lässt sich eine neue PIN festlegen. Die Rechnungen bleiben erhalten.
+
 ## Offline
 
 Jedes iPhone/iPad speichert alle Rezepte auch auf dem Gerät. Ohne WLAN rechnest du mit dem gespeicherten Stand weiter (unten steht „Offline“). Änderungen werden automatisch an die NAS übertragen, sobald das Gerät wieder im WLAN ist.
