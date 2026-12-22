@@ -1,7 +1,7 @@
 // Service Worker: hält die App-Dateien auf iPhone/iPad vor, damit der Rezeptrechner auch ohne Verbindung zur NAS startet.
 // Online wird immer zuerst die NAS gefragt (so kommen Updates sofort an), offline der gespeicherte Stand genutzt.
-const CACHE = 'rezeptrechner-v4';
-const SHELL = ['./', 'index.html', 'nas.js', 'buero.js', 'buero.css', 'rechnen.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'rezeptrechner-v5';
+const SHELL = ['./', 'index.html', 'nas.js', 'buero.js', 'buero.css', 'rechnen.js', 'pdfjs/pdf.js', 'pdfjs/pdf.worker.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

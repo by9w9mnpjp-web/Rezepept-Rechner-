@@ -10,7 +10,7 @@ Der Rezeptrechner läuft auf der NAS **Gath** im Container Manager (Projekt `rez
 
 ## Preislisten
 
-Unten auf „Preislisten“ tippen. Ein Chef kann Listen, Gruppen und Artikel anlegen und Preise ändern. „Bearbeiten“ zeigt alle Preise auf einmal zum schnellen Ändern. „Als PDF teilen oder drucken“ öffnet das Teilen-Menü (WhatsApp, Mail, Drucken). Auf dem PDF steht der Tag der letzten Änderung als „Stand“.
+Unten auf „Preislisten“ tippen. Ein Chef kann Listen, Gruppen und Artikel anlegen und Preise ändern. „Bearbeiten“ zeigt alle Preise auf einmal zum schnellen Ändern. „Als PDF teilen oder drucken“ bietet Teilen (WhatsApp, Mail, Drucken) und „Ansehen“. Das X oben rechts führt zurück in die App. Auf dem PDF steht der Tag der letzten Änderung als „Stand“.
 
 ## Rechnungen
 
