@@ -1,6 +1,6 @@
 {
   "name": "rezeptrechner-nas",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Rezeptrechner Bäckerei Gath – selbst gehostet (z. B. auf einer Synology NAS)",
   "type": "module",
   "main": "server.mjs",

@@ -79,23 +79,60 @@ const auswahl = (l, f, werte, v) => `<label class="cell"><span class="lab">${l}<
 
 /* ---------- PDF teilen, mailen, öffnen ---------- */
 let pdf = null;
-async function pdfBlatt(titel, name, holen, link, mail) {
+const KREUZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const blattKopf = (t) => `<div class="b-kopf"><h3>${esc(t)}</h3><button type="button" class="b-x" id="dlgClose" aria-label="Schließen">${KREUZ}</button></div>`;
+async function pdfBlatt(titel, name, holen, mail) {
   pdf = null;
-  dialog(`<h3>${esc(titel)}</h3><div class="spin"></div><p>PDF wird erstellt …</p>`);
+  dialog(`${blattKopf(titel)}<div class="spin"></div><p>PDF wird erstellt …</p>`);
   try {
-    const [blob, url] = await Promise.all([holen(), link()]);
-    const datei = new File([blob], name, { type: 'application/pdf' });
+    const datei = new File([await holen()], name, { type: 'application/pdf' });
     pdf = { datei, mail, titel }; const teilen = !!navigator.canShare?.({ files: [datei] });
     if (!$('dlg').classList.contains('on')) return;
-    dialog(`<h3>${esc(titel)}</h3>
+    dialog(`${blattKopf(titel)}
       ${teilen ? `${mail ? `<button type="button" class="b-cta" data-b="pdf-mail">Per E-Mail senden</button><p>Die Adresse ${esc(mail)} wird kopiert. Wähle „Mail“ und füge sie im Feld „An“ ein.</p>` : ''}
       <button type="button" class="b-cta ${mail ? 'l' : ''}" data-b="pdf-teilen">Teilen (WhatsApp, Mail, Drucken …)</button>` : `${mail ? `<button type="button" class="b-cta" data-b="pdf-mailto">E-Mail schreiben</button><p>Das PDF wird heruntergeladen. Hänge es in der E-Mail an.</p>` : ''}`}
-      <a class="b-cta l" href="${esc(url)}" target="_blank" rel="noopener">Öffnen oder drucken</a>
+      <button type="button" class="b-cta l" data-b="pdf-ansicht">${pdfEingebaut() ? 'Ansehen oder drucken' : 'Ansehen'}</button>
       ${teilen ? '' : '<button type="button" class="b-cta l" data-b="pdf-laden">Herunterladen</button>'}
-      ${teilen || window.isSecureContext ? '' : '<p>Zum Teilen die App über die https-Adresse öffnen.</p>'}
-      <button type="button" class="btn" id="dlgClose">Schließen</button>`);
-  } catch (e) { dialog(`<h3>Das hat nicht geklappt</h3><p>${esc(e.message)}</p><button type="button" class="btn" id="dlgClose">Schließen</button>`); }
+      ${teilen || window.isSecureContext ? '' : '<p>Zum Teilen die App über die https-Adresse öffnen.</p>'}`);
+  } catch (e) { dialog(`${blattKopf('Das hat nicht geklappt')}<p>${esc(e.message)}</p>`); }
 }
+// Das PDF bleibt in der App, damit man mit dem X immer zurückkommt. Am Computer zeigt es der Browser selbst und kann es drucken.
+// iPhone und iPad zeigen eingebettet nur die erste Seite, dort zeichnet pdf.js alle Seiten.
+const pdfEingebaut = () => navigator.pdfViewerEnabled !== false && !(navigator.maxTouchPoints > 1 && /Mac|iP|Android|Linux arm/.test(navigator.platform));
+let ansicht = null;
+async function pdfAnsicht() {
+  closeDlg(); ansichtZu();
+  const { datei, titel } = pdf, eingebaut = pdfEingebaut(), teilen = !!navigator.canShare?.({ files: [datei] }), vorher = document.activeElement;
+  const el = document.createElement('div'); el.id = 'bPdf'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', titel);
+  el.innerHTML = `<header><b>${esc(titel)}</b>${eingebaut ? '<button type="button" data-b="pdf-drucken">Drucken</button>' : ''}${teilen ? '<button type="button" data-b="pdf-teilen">Teilen</button>' : '<button type="button" data-b="pdf-laden">Herunterladen</button>'}<button type="button" class="b-x" data-b="pdf-zu" aria-label="Schließen">${KREUZ}</button></header><div class="b-seiten"></div>`;
+  document.body.append(el); document.documentElement.classList.add('b-pdf-auf');
+  const diese = ansicht = { el, vorher, url: null, doc: null }, flaeche = el.querySelector('.b-seiten');
+  el.querySelector('.b-x').focus();
+  if (eingebaut) {
+    diese.url = URL.createObjectURL(datei);
+    flaeche.innerHTML = `<iframe title="${esc(titel)}" src="${diese.url}"></iframe>`; return;
+  }
+  flaeche.innerHTML = '<div class="spin"></div>';
+  try {
+    const js = await import('./pdfjs/pdf.js');
+    js.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.js', document.baseURI).href;
+    const doc = await js.getDocument({ data: new Uint8Array(await datei.arrayBuffer()) }).promise;
+    if (ansicht !== diese) return doc.loadingTask.destroy();
+    diese.doc = doc; flaeche.innerHTML = '';
+    for (let i = 1; i <= doc.numPages && ansicht === diese; i++) {
+      const seite = await doc.getPage(i), eins = seite.getViewport({ scale: 1 }), c = document.createElement('canvas');
+      const v = seite.getViewport({ scale: 2000 / Math.max(eins.width, eins.height) });       // scharf genug zum Vergrößern mit zwei Fingern
+      c.width = v.width; c.height = v.height; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Seite ${i} von ${doc.numPages}`);
+      flaeche.append(c); await seite.render({ canvas: c, viewport: v }).promise;
+    }
+  } catch (e) { console.error(e); if (ansicht === diese) flaeche.innerHTML = '<p>Die Ansicht hat nicht geklappt. Teilen oder Herunterladen geht trotzdem.</p>'; }
+}
+function ansichtZu() {
+  if (!ansicht) return;
+  const { el, url, doc, vorher } = ansicht; ansicht = null;
+  el.remove(); document.documentElement.classList.remove('b-pdf-auf'); if (url) URL.revokeObjectURL(url); doc?.loadingTask.destroy(); vorher?.focus?.();
+}
+function pdfDrucken() { const f = ansicht?.el.querySelector('iframe'); if (!f) return; try { f.contentWindow.focus(); f.contentWindow.print(); } catch { toast('Bitte über das Druckersymbol im PDF drucken'); } }
 function pdfTeilen() { navigator.share({ files: [pdf.datei], title: pdf.titel }).then(closeDlg, (e) => { if (e.name !== 'AbortError') toast('Teilen hat nicht geklappt'); }); }
 function pdfLaden() { const a = document.createElement('a'), u = URL.createObjectURL(pdf.datei); a.href = u; a.download = pdf.datei.name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
 
@@ -185,7 +222,7 @@ const pAktion = {
   'p-gruppe': (v) => { P.gruppe = v === 'Alle' ? '' : v; haupt(); },
   'p-pdf': async () => {
     const l = liste(); if (window.nasPending?.()) { toast('Letzte Änderungen sind noch nicht auf der NAS'); return; }
-    pdfBlatt(`${l.titel} ${l.name}`, `${l.titel} ${l.name} Stand ${tag(l.stand)}.pdf`.replace(/[/\\:]/g, '-'), () => api('GET', `pricelists/${encodeURIComponent(l.id)}/pdf`, null, true), async () => `api/pricelists/${encodeURIComponent(l.id)}/pdf`);
+    pdfBlatt(`${l.titel} ${l.name}`, `${l.titel} ${l.name} Stand ${tag(l.stand)}.pdf`.replace(/[/\\:]/g, '-'), () => api('GET', `pricelists/${encodeURIComponent(l.id)}/pdf`, null, true));
   },
   'p-neu': () => { P.artikel = null; P.form = { neu: true, vorlage: '', l: { id: '', name: '', titel: 'Preisliste', gruppen: [{ name: '', artikel: [leererArtikel()] }] } }; P.form.l.gruppen[0].artikel[0]._p = ''; haupt(); oben(); },
   'p-bearbeiten': () => { P.form = { l: kopie(liste()) }; haupt(); oben(); },
@@ -377,7 +414,7 @@ const rAktion = {
     merkeEntwurf(); const y = $('bWahl').scrollTop; $('bWahl').innerHTML = artikelWahl($('bwq').value); $('bWahl').scrollTop = y; haupt();
   },
   'r-wahl-fertig': () => { closeDlg(); haupt(); },
-  'r-vorschau': () => { let d; try { d = sendeDaten(); } catch (e) { return formFehler(e); } const blob = api('POST', 'buero/vorschau', d, true); pdfBlatt('Vorschau', 'Entwurf.pdf', () => blob, async () => URL.createObjectURL(await blob)); },
+  'r-vorschau': () => { let d; try { d = sendeDaten(); } catch (e) { return formFehler(e); } pdfBlatt('Vorschau', 'Entwurf.pdf', () => api('POST', 'buero/vorschau', d, true)); },
   'r-fertig': () => {
     let d; try { d = sendeDaten(); if (!d.positionen.length) throw new Error('Bitte mindestens eine Position eintragen.'); if (!d.kunde?.name) throw new Error('Bitte einen Kunden auswählen.'); } catch (e) { return formFehler(e); }
     frage('Rechnung fertigstellen?', `${d.kunde.name}, ${eur(rechne(d.positionen).brutto)} €. Danach ist die Rechnung gesperrt und kann nur noch storniert werden.`, 'Fertigstellen', async () => {
@@ -386,7 +423,7 @@ const rAktion = {
       catch (e) { if (b) { b.disabled = false; b.textContent = 'Rechnung fertigstellen'; } formFehler(e); }
     }, 'pri');
   },
-  'r-pdf': () => { const r = R.daten.rechnungen.find((x) => x.nummer === R.nr), t = `${r.storno ? 'Stornorechnung' : 'Rechnung'} ${r.nummer}`; pdfBlatt(t, t + '.pdf', () => api('GET', `buero/rechnungen/${r.nummer}/pdf`, null, true), async () => (await api('POST', `buero/rechnungen/${r.nummer}/link`)).url, r.email); },
+  'r-pdf': () => { const r = R.daten.rechnungen.find((x) => x.nummer === R.nr), t = `${r.storno ? 'Stornorechnung' : 'Rechnung'} ${r.nummer}`; pdfBlatt(t, t + '.pdf', () => api('GET', `buero/rechnungen/${r.nummer}/pdf`, null, true), r.email); },
   'r-bezahlt': async () => { const r = R.daten.rechnungen.find((x) => x.nummer === R.nr); try { Object.assign(r, await api('PUT', `buero/rechnungen/${r.nummer}/bezahlt`, { bezahlt: !r.bezahlt })); render(); } catch (e) { melde(e); } },
   'r-storno': () => { const nr = R.nr; frage(`Rechnung ${nr} stornieren?`, 'Es entsteht eine Stornorechnung mit eigener Nummer. Das lässt sich nicht rückgängig machen.', 'Stornieren', async () => { try { const s = await api('POST', `buero/rechnungen/${nr}/stornieren`); await ladeRechnungen(); rAktion['r-auf'](s.nummer); toast('Storniert'); } catch (e) { melde(e); } }); },
   'r-kopie': async () => {
@@ -432,10 +469,11 @@ dateiFeld('bLogo', 'image/png,image/jpeg', async (f) => {
 });
 
 /* ---------- Eingaben ---------- */
-const aktion = { ...pAktion, ...rAktion, bereich: (v) => { if (v !== bereich) wechsel(v); }, datei: () => $('bDatei').click(), 'frage-ok': () => { const f = frageOk; frageOk = null; closeDlg(); f?.(); }, 'pdf-teilen': pdfTeilen, 'pdf-laden': pdfLaden,
+const aktion = { ...pAktion, ...rAktion, bereich: (v) => { if (v !== bereich) wechsel(v); }, datei: () => $('bDatei').click(), 'frage-ok': () => { const f = frageOk; frageOk = null; closeDlg(); f?.(); }, 'pdf-teilen': pdfTeilen, 'pdf-laden': pdfLaden, 'pdf-ansicht': pdfAnsicht, 'pdf-zu': ansichtZu, 'pdf-drucken': pdfDrucken,
   'pdf-mail': () => { navigator.clipboard?.writeText(pdf.mail).then(() => toast('E-Mail-Adresse kopiert'), () => {}); pdfTeilen(); },
   'pdf-mailto': () => { pdfLaden(); location.href = `mailto:${encodeURIComponent(pdf.mail).replace(/%40/g, '@')}?subject=${encodeURIComponent(pdf.titel)}`; } };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-b]'); if (!b || b.disabled) return; e.preventDefault(); aktion[b.dataset.b]?.(b.dataset.v ?? ''); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ansicht) ansichtZu(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && /^brPin/.test(e.target.id)) aktion['r-pin'](); });
 document.addEventListener('input', (e) => {
   const t = e.target;
