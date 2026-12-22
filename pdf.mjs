@@ -121,45 +121,55 @@ const eig = (n, d) => `<rdf:li rdf:parseType="Resource"><pdfaProperty:name>${n}<
 const FX_XMP = `<rdf:Description rdf:about="" xmlns:fx="${FX}"><fx:DocumentType>INVOICE</fx:DocumentType><fx:DocumentFileName>factur-x.xml</fx:DocumentFileName><fx:Version>1.0</fx:Version><fx:ConformanceLevel>EN 16931</fx:ConformanceLevel></rdf:Description>
 <rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#"><pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType="Resource"><pdfaSchema:schema>Factur-X PDFA Extension Schema</pdfaSchema:schema><pdfaSchema:namespaceURI>${FX}</pdfaSchema:namespaceURI><pdfaSchema:prefix>fx</pdfaSchema:prefix><pdfaSchema:property><rdf:Seq>${eig("DocumentFileName", "name of the embedded XML invoice file")}${eig("DocumentType", "INVOICE")}${eig("Version", "The actual version of the Factur-X XML schema")}${eig("ConformanceLevel", "The conformance level of the embedded Factur-X data")}</rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas></rdf:Description>`;
 
-/* ---------- Preisliste (A4 quer, zwei Spalten) ---------- */
+/* ---------- Preisliste (A4 quer, zwei Spalten, Maße wie in der gedruckten Vorlage) ---------- */
 export async function preislistePdf(l) {
-  const W = 841.89, HH = 595.28, H = 22, OBEN = 62, UNTEN = 575, SP = [50, 442], B = 350;
+  // Nur wenn dadurch eine Seite wegfällt, wird enger gesetzt als in der Vorlage
+  const stufen = [1, 0.95, 0.9, 0.85].map((k) => preislisteDoc(l, k));
+  const wenigste = Math.min(...stufen.map((s) => s.seiten));
+  return fertig(stufen.find((s) => s.seiten === wenigste).doc);
+}
+function preislisteDoc(l, k) {
+  const W = 841.89, OBEN = 62, UNTEN = 572, SP = [50, 442], B = 350;
+  const H = 23 * k, H_HINWEIS = 38.6 * k, H_KG = 19.5 * k, TITEL = 32 * k, LUFT = 6 * k, SCHRIFT = 12 * k;
   const doc = neu({ size: "A4", layout: "landscape" }, { Title: `${l.titel || "Preisliste"} ${l.name}`, Author: "Bäckerei Gath" });
-  let spalte = 0, y = OBEN;
+  let spalte = 0, y = OBEN, seiten = 1;
   const kopf = () => {
-    text(doc, l.titel || "Preisliste", W / 2, 44, { font: "b", size: 21, align: "center", max: 430 });
-    text(doc, "Bäckerei Gath", 50, 40, { font: "b", size: 11 });
-    text(doc, "Stand: " + tag(l.stand), W - 50, 40, { font: "b", size: 11, align: "right" });
+    text(doc, l.titel || "Preisliste", W / 2, 49, { font: "b", size: 20, align: "center", max: 430 });
+    text(doc, "Stand: " + tag(l.stand), W - 50, 49, { size: 10, align: "right" });
   };
-  const weiter = () => { if (spalte === 0) spalte = 1; else { doc.addPage(); kopf(); spalte = 0; } y = OBEN; };
+  const weiter = () => { if (spalte === 0) spalte = 1; else { doc.addPage(); seiten++; kopf(); spalte = 0; } y = OBEN; };
+  const hoehe = (a) => (a.hinweis ? H_HINWEIS : H);
   kopf();
   for (const g of l.gruppen) {
     const artikel = g.artikel || []; if (!artikel.length) continue;
-    const andereEinheit = artikel.some((a) => a.einheit !== "Stück");
-    const mitte = andereEinheit || artikel.some((a) => a.gewicht > 0);
-    const ws = mitte ? [B * 0.5, B * 0.24, B * 0.26] : [B * 0.62, B * 0.38];
-    const titelH = (t) => (t ? 22 : y === OBEN ? 0 : 6);
-    const titel = (t) => { const h = titelH(t); if (t) text(doc, t, SP[spalte] + B / 2, y + 14, { size: 17, align: "center", max: B }); y += h; };
-    const ganz = artikel.length * H;
-    // Gruppe möglichst nicht zerreißen: passt sie in eine leere Spalte, dort beginnen
-    if (y > OBEN && y + titelH(g.name) + ganz > UNTEN && (22 + ganz <= UNTEN - OBEN || y + 22 + 3 * H > UNTEN)) weiter();
-    titel(g.name);
-    for (const a of artikel) {
-      if (y + H > UNTEN) { weiter(); titel(g.name ? g.name + " (Fortsetzung)" : ""); }
-      const werte = [a.name, ...(mitte ? [a.gewicht > 0 ? eur(kiloPreis(a.preis, a.gewicht)) + " €/kg" : a.einheit !== "Stück" ? a.einheit : andereEinheit ? "Stk." : ""] : []), eur(a.preis) + " €"];
+    const kg = artikel.some((a) => a.gewicht > 0), andereEinheit = artikel.some((a) => a.einheit !== "Stück");
+    const ws = kg || andereEinheit ? [B * 0.5, B * 0.25, B * 0.25] : [B * 0.63, B * 0.37];
+    const zeile = (h, zellen) => {
       let px = SP[spalte];
-      werte.forEach((v, i) => {
-        doc.lineWidth(0.6).strokeColor(GRAU).rect(px, y, ws[i], H).stroke();
-        const m = px + ws[i] / 2, max = ws[i] - 8;
-        if (i === 0 && a.hinweis) { text(doc, v, m, y + 10.5, { font: "b", size: 10.5, align: "center", max }); text(doc, a.hinweis, m, y + 18.7, { size: 6.5, align: "center", max, min: 5 }); }
-        else text(doc, v, m, y + 14.7, { font: i === 1 && mitte && a.gewicht > 0 ? "n" : "b", size: i === 1 && mitte && a.gewicht > 0 ? 9 : 10.5, align: "center", max });
-        px += ws[i];
-      });
-      y += H;
+      ws.forEach((w, i) => { doc.lineWidth(0.6).strokeColor(GRAU).rect(px, y, w, h).stroke(); zellen[i]?.(px + w / 2, w - 8); px += w; });
+      y += h;
+    };
+    const mittig = (s, size, font, h) => (m, max) => text(doc, s, m, y + h / 2 + size * 0.36, { font, size, align: "center", max });
+    const kopfH = (t) => (t ? TITEL : 0) + (kg ? H_KG : 0);
+    const beginn = (t) => {
+      if (t) { text(doc, t, SP[spalte] + B / 2, y + 20 * k, { size: 17.6 * k, align: "center", max: B }); y += TITEL; }
+      if (kg) zeile(H_KG, [null, mittig("Kg", 8 * k, "n", H_KG)]);
+    };
+    const ganz = kopfH(g.name) + artikel.reduce((s, a) => s + hoehe(a), 0);
+    // Gruppe möglichst nicht zerreißen: passt sie in eine leere Spalte, dort beginnen
+    if (y > OBEN && y + ganz > UNTEN && (ganz <= UNTEN - OBEN || y + kopfH(g.name) + 3 * H > UNTEN)) weiter();
+    beginn(g.name);
+    for (const a of artikel) {
+      const h = hoehe(a);
+      if (y + h > UNTEN) { weiter(); beginn(g.name ? g.name + " (Fortsetzung)" : ""); }
+      const name = a.hinweis
+        ? (m, max) => { text(doc, a.name, m, y + 16 * k, { font: "b", size: SCHRIFT, align: "center", max }); text(doc, a.hinweis, m, y + 31 * k, { size: 8 * k, align: "center", max, min: 5 }); }
+        : mittig(a.name, SCHRIFT, "b", h);
+      const mitte = a.gewicht > 0 ? mittig(eur(kiloPreis(a.preis, a.gewicht)) + " €", 9 * k, "n", h) : a.einheit !== "Stück" ? mittig(a.einheit, SCHRIFT, "b", h) : andereEinheit ? mittig("Stk.", SCHRIFT, "b", h) : null;
+      const preis = mittig(eur(a.preis) + " €", SCHRIFT, "b", h);
+      zeile(h, ws.length === 3 ? [name, mitte, preis] : [name, preis]);
     }
-    y += 6;
+    y += LUFT;
   }
-  const { count } = doc.bufferedPageRange();
-  if (count > 1) for (let i = 0; i < count; i++) { doc.switchToPage(i); text(doc, `Seite ${i + 1} von ${count}`, W - 50, HH - 8, { size: 7, align: "right" }); }
-  return fertig(doc);
+  return { doc, seiten };
 }
