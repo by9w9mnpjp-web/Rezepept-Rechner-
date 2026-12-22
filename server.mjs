@@ -8,6 +8,8 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
+import { erstelleBuero } from "./buero.mjs";
+import { preislistePdf } from "./pdf.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8080);
@@ -20,7 +22,7 @@ const APP_PASSWORD = process.env.APP_PASSWORD || "";
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
 const API_KEY = (process.env.ANTHROPIC_API_KEY || "").trim();
 const VERSION = JSON.parse(fs.readFileSync(path.join(here, "package.json"), "utf8")).version;
-const COLLECTIONS = new Set(["recipes", "users"]);
+const COLLECTIONS = new Set(["recipes", "users", "pricelists"]);
 const MAX_BODY = 30 * 1024 * 1024;
 // Updates über Watchtower (siehe docker-compose.yml)
 const UPDATE_IMAGE = process.env.UPDATE_IMAGE || "";               // z. B. ghcr.io/name/rezeptrechner
@@ -28,7 +30,7 @@ const WATCHTOWER_URL = process.env.WATCHTOWER_URL || "";           // z. B. http
 const WATCHTOWER_TOKEN = process.env.WATCHTOWER_TOKEN || "";
 
 /* ---------- storage ---------- */
-let db = { recipes: {}, users: {} };
+let db = { recipes: {}, users: {}, pricelists: {} };
 
 function loadDb() {
   fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -173,6 +175,9 @@ function checkAuth(req) {
 
 const validId = (id) => typeof id === "string" && /^[\w.-]{1,120}$/.test(id);
 
+const preislisteOk = (l) => typeof l.name === "string" && /^\d{4}-\d\d-\d\d$/.test(l.stand) && Array.isArray(l.gruppen) &&
+  l.gruppen.every((g) => g && typeof g.name === "string" && Array.isArray(g.artikel) && g.artikel.every((a) => a && typeof a.name === "string" && Number.isInteger(a.preis)));
+
 async function serveStatic(req, res, urlPath) {
   let rel = decodeURIComponent(urlPath);
   if (rel === "/") rel = "/index.html";
@@ -227,7 +232,7 @@ async function handle(req, res) {
   if (p === "/api/backup" && req.method === "GET") {
     const day = new Date().toISOString().slice(0, 10);
     return send(res, 200, { app: "rezeptrechner", version: VERSION, exported: new Date().toISOString(),
-      recipes: Object.values(db.recipes), users: Object.values(db.users) },
+      recipes: Object.values(db.recipes), users: Object.values(db.users), pricelists: Object.values(db.pricelists) },
       { "Content-Disposition": `attachment; filename="rezeptrechner-sicherung-${day}.json"` });
   }
 
@@ -238,7 +243,8 @@ async function handle(req, res) {
     db.recipes = {};
     for (const r of recipes) if (r && validId(r.id)) db.recipes[r.id] = r;
     if (Array.isArray(body.users)) { db.users = {}; for (const u of body.users) if (u && validId(u.id)) db.users[u.id] = u; }
-    await persist(); broadcast("recipes"); broadcast("users");
+    if (Array.isArray(body.pricelists)) { db.pricelists = {}; for (const l of body.pricelists) if (l && validId(l.id)) db.pricelists[l.id] = l; }
+    await persist(); for (const c of COLLECTIONS) broadcast(c);
     return send(res, 200, { recipes: Object.keys(db.recipes).length, users: Object.keys(db.users).length });
   }
 
@@ -259,7 +265,17 @@ async function handle(req, res) {
     }
   }
 
-  const m = p.match(/^\/api\/(recipes|users)(?:\/([^/]+))?$/);
+  if (p.startsWith("/api/buero/")) return buero(req, res, url, { send, readBody });
+
+  const pl = p.match(/^\/api\/pricelists\/([^/]+)\/pdf$/);
+  if (pl && req.method === "GET") {
+    const l = db.pricelists[decodeURIComponent(pl[1])];
+    if (!l) return send(res, 404, { message: "Preisliste nicht gefunden" });
+    const name = `Preisliste ${l.name} ${l.stand}.pdf`.replace(/[^\wäöüÄÖÜß .-]/g, "");
+    return send(res, 200, await preislistePdf(l), { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(name)}` });
+  }
+
+  const m = p.match(/^\/api\/(recipes|users|pricelists)(?:\/([^/]+))?$/);
   if (m) {
     const col = m[1], id = m[2] && decodeURIComponent(m[2]);
     if (!id && req.method === "GET") return send(res, 200, Object.values(db[col]));
@@ -267,6 +283,7 @@ async function handle(req, res) {
     if (id && req.method === "PUT") {
       const doc = await readBody(req);
       if (!doc || typeof doc !== "object" || Array.isArray(doc)) return send(res, 400, { message: "Ungültige Daten" });
+      if (col === "pricelists" && !preislisteOk(doc)) return send(res, 400, { message: "Ungültige Preisliste" });
       db[col][id] = { ...doc, id };
       await persist(); broadcast(col);
       return send(res, 200, db[col][id]);
@@ -281,8 +298,9 @@ async function handle(req, res) {
 }
 
 loadDb();
+const buero = erstelleBuero({ dataDir: DATA_DIR, backupKeep: BACKUP_KEEP, broadcast });
 http.createServer((req, res) => {
-  handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) send(res, e.status || 500, { message: e.message || "Fehler" }); });
+  handle(req, res).catch((e) => { if (!e.status || e.status >= 500) console.error(e); if (!res.headersSent) send(res, e.status || 500, { code: e.code, message: e.status ? e.message : "Fehler auf der NAS. Details stehen im Protokoll." }); });
 }).listen(PORT, () => {
   console.log(`Rezeptrechner ${VERSION} läuft auf Port ${PORT}. Daten: ${DATA_DIR}`);
   console.log(anthropic ? `Foto-Erkennung aktiv (Modell ${MODEL}).` : "Foto-Erkennung aus: kein ANTHROPIC_API_KEY gesetzt.");

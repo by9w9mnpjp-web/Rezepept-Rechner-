@@ -1,0 +1,50 @@
+/* Rechnungen und Preislisten */
+#bSeg{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;justify-content:center;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+#bSeg button{flex:1;max-width:190px;min-height:52px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:13px;font-weight:600;color:var(--mute);border-radius:14px}
+#bSeg button[aria-current]{color:var(--tint)}
+#bSeg svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#bSeg button[aria-current] svg{fill:var(--soft2)}
+.side,main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+/* beim Abwiegen und in Formularen ist die Leiste weg, dort gibt es Abbrechen und Fertig */
+body:has(#main .wg) #bSeg,body:has(#main .ed) #bSeg,body:has(#main .b-f) #bSeg{display:none}
+body[data-bereich] .side :is(#cats,#list,#q,.wrap>.big,#photoBtn,#pasteBtn,#newBtn,.status){display:none!important}
+#bSide .big{margin-top:10px}
+#bSide .group .cell .t{padding-left:0}#bSide .group .cell .t::before{display:none}
+.b-st{font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap;display:inline-block}
+.b-offen{background:var(--soft2);color:var(--tint)}
+.b-bezahlt{background:light-dark(#dff5e4,#12351c);color:light-dark(#1c7a34,#4cd964)}
+.b-storno{background:var(--fill);color:var(--mute)}
+.b-am{display:grid;gap:4px;justify-items:end;text-align:right;flex:none}.b-am b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.side .cell.sel .b-am b{color:#fff}@media(max-width:819px){.side .cell.sel .b-am b{color:inherit}}
+.b-sum{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 14px}
+.b-sum>div{background:linear-gradient(180deg,var(--soft),var(--cell));border-radius:20px;padding:14px 16px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.b-sum small{color:var(--mute);font-size:14px}.b-sum b{display:block;font-size:22px;color:var(--tint);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.b-cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-radius:99px;background:var(--tint);color:#fff;font-weight:700;margin-top:14px;text-decoration:none;padding:0 16px}
+.b-cta.l{background:var(--soft2);color:var(--tint);margin-top:10px}.b-cta:active{opacity:.7}.b-cta:disabled{opacity:.5}
+.b-lock{background:var(--soft);border-radius:18px;padding:12px 16px;font-size:14px;color:var(--mute);margin-top:14px}.b-lock b{color:var(--ink);display:block;font-size:15px}
+.b-err{background:light-dark(#ffe3e0,#451a17);color:light-dark(#a3200f,#ff9c94);border-radius:16px;padding:12px 16px;font-size:15px;margin-top:14px}
+.b-hero b.big1{font-size:44px;letter-spacing:-1px;font-weight:800;color:var(--ink);line-height:1.1;font-variant-numeric:tabular-nums}
+.b-fehlt{color:light-dark(#c4271c,#ff7b72)}
+.b-in{border:0;background:none;outline:none;font-size:17px;min-height:32px;min-width:0;color:var(--ink)}
+.b-f .cell input.r,.b-f .cell select.r{flex:1;text-align:right;border:0;background:none;outline:none;font-size:17px;min-height:30px;color:var(--ink);text-align-last:right;-webkit-appearance:none;appearance:none}
+.b-f .cell .lab{flex:none;max-width:48%}
+.b-f .cell textarea{width:100%;min-height:64px;border:0;background:none;outline:none;resize:vertical;font-size:17px}
+.b-f .cell input[type=date].r{min-width:140px;flex:none;margin-left:auto}
+.b-pos{display:grid;gap:6px;padding:12px 16px;position:relative}
+.b-pos+.b-pos::before,.b-pos+.cell::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.b-pos .z1{display:flex;align-items:center;gap:10px}.b-pos .z1 .b-in{flex:1;font-weight:600}
+.b-pos .z2{display:flex;align-items:center;gap:6px;padding-left:32px;flex-wrap:wrap}
+.b-pos .z2 .b-in,.b-pr{background:var(--fill);border-radius:9px;text-align:right;padding:0 8px;font-variant-numeric:tabular-nums}
+.b-pos .z2 .m{width:58px}.b-pos .z2 .p{width:82px}
+.b-pos .z2 select{border:0;border-radius:9px;background:var(--fill);min-height:32px;font-size:15px;color:var(--tint);padding:0 4px}
+.b-pos .z2 .ges{margin-left:auto;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.b-pr{width:86px;border:0;outline:none;font-size:17px;min-height:34px;color:var(--ink);flex:none}
+.b-row{display:flex;gap:10px;align-items:center;padding:8px 16px;position:relative;min-height:50px}
+.b-row+.b-row::before,.b-row+.cell::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.b-row .b-in{flex:1}
+.b-pick{max-height:52vh;overflow:auto;display:grid;gap:4px;align-content:start}
+.b-pick .gh{margin:10px 6px 4px}
+.box .b-cta{margin-top:0}.box .search{margin:0}
+.b-logo{max-height:60px;max-width:120px;background:#fff;border-radius:8px;padding:4px}
+.b-pin{letter-spacing:8px;text-align:center;font-size:26px;width:100%;min-height:52px;border:0;border-radius:16px;background:var(--cell);outline:none;margin-top:12px;color:var(--ink)}
+.b-f input::placeholder,.b-f textarea::placeholder{color:var(--mute);opacity:.75}
+.b-pin::placeholder{letter-spacing:0;font-size:17px;color:var(--mute)}

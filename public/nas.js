@@ -72,7 +72,7 @@
   function ensureEvents() {
     if (es || typeof EventSource === 'undefined') return;
     es = new EventSource('api/events');
-    es.addEventListener('change', (ev) => { try { const { col } = JSON.parse(ev.data); forEachSub((s) => s.load(), col); } catch (e) {} });
+    es.addEventListener('change', (ev) => { try { const { col } = JSON.parse(ev.data); window.dispatchEvent(new CustomEvent('nas-change', { detail: col })); forEachSub((s) => s.load(), col); } catch (e) {} });
     es.addEventListener('open', () => { online = true; flush().then(reloadAll); });
     es.addEventListener('error', () => { if (online) { online = false; emitAll(); } });
   }

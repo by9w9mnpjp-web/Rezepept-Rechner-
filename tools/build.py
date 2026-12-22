@@ -17,7 +17,9 @@ rep("</head>",
     '<link rel="apple-touch-icon" href="icon-180.png">\n'
     '<link rel="icon" href="icon-192.png">\n'
     '<meta name="apple-mobile-web-app-title" content="Rezeptrechner">\n'
-    '<script src="nas.js"></script>\n</head>')
+    '<link rel="stylesheet" href="buero.css">\n'
+    '<script src="nas.js"></script>\n'
+    '<script type="module" src="buero.js"></script>\n</head>')
 rep("Deine Rezepte werden in deinem Konto gespeichert", "Deine Rezepte werden auf deiner NAS gespeichert")
 rep('<button type="button" class="btn pri" id="copyBk">Sicherung kopieren</button>',
     '<button type="button" class="btn pri" id="copyBk">Sicherung kopieren</button>'
